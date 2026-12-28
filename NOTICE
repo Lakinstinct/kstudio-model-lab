@@ -29,6 +29,7 @@ This file is generated from the manifest and checked in CI: a model without a ro
 | Surya OCR 2.5 (`surya`) | Surya, Datalab | Code Apache-2.0, weights OpenRAIL-M (free under $5M revenue) | OpenRAIL-M: free under $5M revenue, above that needs a licence from Datalab | gated | licences/OpenRAIL-M.txt |
 | remove.bg (API, now Leonardo) (`removebg_api`) | remove.bg (Canva / Leonardo) | commercial API | API key he owns, price per image not verified here, check remove.bg/pricing | paid | https://www.remove.bg/api |
 | Photoroom (API) (`photoroom_api`) | Photoroom | commercial API | API key he owns, price per image not verified here, check photoroom.com/api/pricing | paid | https://www.remove.bg/api |
+| withoutBG open weights (`withoutbg`) | withoutBG (Imran Kocabiyik), built with DINOv3 by Meta | Apache-2.0 AND LicenseRef-DINOv3 | Apache-2.0 for withoutBG's own weights, plus Meta's DINOv3 terms for the embedded backbone; attribution required | open | licences/withoutbg-open-weights.txt |
 
 ## Attribution shown in the app
 

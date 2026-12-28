@@ -1,0 +1,7 @@
+Built with DINOv3.
+
+The withoutBG open weights model embeds a DINOv3 backbone. Meta's DINOv3 License applies
+to those portions: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
+
+The full text is not mirrored here; read it at the link above before redistributing the
+model. Attribution "Built with DINOv3" is required wherever the model is packaged.

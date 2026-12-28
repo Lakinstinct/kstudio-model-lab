@@ -1,0 +1,21 @@
+withoutBG Open Weights License (composite)
+
+SPDX: Apache-2.0 AND LicenseRef-DINOv3
+Canonical licence: https://withoutbg.com/open-model/license
+Copyright (c) 2026 Imran Kocabiyik
+
+Part A. The withoutBG code, documentation, export tooling and trained weights (matting,
+refiner, classifier, WBGNet weights, excluding third-party backbones) are licensed under
+the Apache License 2.0, whose full text is in licences/Apache-2.0.txt.
+
+Part B. The DINOv3 backbone weights and derivatives embedded in the model remain under
+Meta's DINOv3 License, https://ai.meta.com/resources/models-and-libraries/dinov3-license/,
+and those terms control for those portions. Attribution "Built with DINOv3" and the
+DINOv3 licence URL must travel with any packaged form of the model.
+
+Other components, per the model's THIRD_PARTY_NOTICES.md:
+- Depth Anything V2 (small): Apache License 2.0
+- BiRefNet (ZhengPeng7): MIT License
+
+This file is a summary of the terms as published on 29 Dec 2026 with links to the full
+texts; read those before shipping. It is not legal advice.

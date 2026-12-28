@@ -644,6 +644,40 @@
       "licence_url": "https://www.remove.bg/api",
       "licence_file": "",
       "credit": "Photoroom"
+    },
+    {
+      "id": "withoutbg",
+      "job": "bg_removal",
+      "name": "withoutBG open weights",
+      "kind": "matte_withoutbg",
+      "licence": "Apache-2.0 AND LicenseRef-DINOv3",
+      "params": "WBGNet matting stage",
+      "size_note": "350 MB backbone + 104 MB coarse stage, fp32 ONNX",
+      "cpu_note": "448 + 518 two-input pass",
+      "notes": "Routed pipeline: a router sends each photo to this matting net or to BiRefNet. This row runs the matting stage on his photos. Built with DINOv3.",
+      "needs": "open",
+      "needs_note": "Apache-2.0 for withoutBG's own weights, plus Meta's DINOv3 terms for the embedded backbone; attribution required",
+      "price": "",
+      "permission": "",
+      "licence_url": "https://withoutbg.com/open-model/license",
+      "licence_file": "licences/withoutbg-open-weights.txt",
+      "credit": "withoutBG (Imran Kocabiyik), built with DINOv3 by Meta",
+      "input_size": null,
+      "test_only": false,
+      "files": [
+        {
+          "name": "withoutbg-backbone.onnx",
+          "url": "https://huggingface.co/withoutbg/withoutbg-openweights-onnx/resolve/main/withoutbg-open-weights-backbone.onnx",
+          "size": 350403090,
+          "sha256": "a64ba43cc25557f568ad6f35ed1139049dd43f5568385fa4f9848e0b4c7123ff"
+        },
+        {
+          "name": "withoutbg-coarse.onnx",
+          "url": "https://huggingface.co/withoutbg/withoutbg-openweights-onnx/resolve/main/withoutbg-open-weights.onnx",
+          "size": 104110432,
+          "sha256": "cd40bdd56770b78e9a3593aa6dbbd28cf20ed4f6861c3a1644504d585ea3e4fd"
+        }
+      ]
     }
   ]
 }

@@ -14,7 +14,7 @@ chrono = "0.4"
 vtracer = "0.6"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_SystemInformation"] }
 
 # Linux test builds load ONNX Runtime at runtime: the prebuilt static archive
 # from Pyke's CDN needs glibc 2.38 and this box is on 2.35.

@@ -72,6 +72,7 @@ pub fn run_named<'s>(
         "images" => session.run(ort::inputs! {"images" => t}),
         "x" => session.run(ort::inputs! {"x" => t}),
         "input_image" => session.run(ort::inputs! {"input_image" => t}),
+        "rgb_matting" => session.run(ort::inputs! {"rgb_matting" => t}),
         other => return Err(format!("E-RUN-205 unsupported input name '{other}'")),
     };
     r.map_err(|e| format!("E-RUN-206 inference: {e}"))
@@ -88,9 +89,44 @@ pub fn run_pair<'s>(
         "image+mask" => session.run(ort::inputs! {"image" => a, "mask" => b}),
         "images+masks" => session.run(ort::inputs! {"images" => a, "masks" => b}),
         "input+mask" => session.run(ort::inputs! {"input" => a, "mask" => b}),
+        "rgb_depth+rgb_matting" => session.run(ort::inputs! {"rgb_depth" => a, "rgb_matting" => b}),
         other => return Err(format!("E-RUN-207 unsupported input pair '{other}'")),
     };
     r.map_err(|e| format!("E-RUN-208 inference: {e}"))
+}
+
+/// withoutBG's coarse stage: six named inputs, one pass.
+pub fn run_withoutbg<'s>(
+    session: &'s mut Session,
+    depth: Tensor<f32>,
+    matte: Tensor<f32>,
+    f0: Tensor<f32>,
+    f1: Tensor<f32>,
+    f2: Tensor<f32>,
+    f3: Tensor<f32>,
+) -> Result<ort::session::SessionOutputs<'s>, String> {
+    session
+        .run(ort::inputs! {
+            "rgb_depth" => depth,
+            "rgb_matting" => matte,
+            "f0" => f0, "f1" => f1, "f2" => f2, "f3" => f3
+        })
+        .map_err(|e| format!("E-RUN-213 inference: {e}"))
+}
+
+/// Named output as (shape, data) so it can be fed straight into the next stage.
+pub fn output_named(
+    outputs: &ort::session::SessionOutputs<'_>,
+    name: &str,
+) -> Result<(Vec<i64>, Vec<f32>), String> {
+    let v = outputs
+        .get(name)
+        .ok_or_else(|| format!("E-RUN-214 output '{name}' missing"))?;
+    let (shape, data) = v
+        .try_extract_tensor::<f32>()
+        .map_err(|e| format!("E-RUN-215 output '{name}' not f32: {e}"))?;
+    let dims: Vec<i64> = shape.as_ref().to_vec();
+    Ok((dims, data.to_vec()))
 }
 
 /// First output as f32, whatever the model calls it.

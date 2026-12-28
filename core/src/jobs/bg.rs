@@ -35,6 +35,90 @@ pub fn run_birefnet(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunDa
     run_simple_matte(entry, input, ctx, entry.input_size.unwrap_or(1024), true, false)
 }
 
+/// withoutBG open weights, the routed pipeline's matting branch:
+/// backbone (448) -> route logits + f0..f3, then the coarse stage
+/// (rgb_depth 518 + rgb_matting 448 + the four features) -> coarse_alpha.
+/// The router's own category is logged; the BiRefNet branch is not taken here
+/// because this row is the matting network, which is the hair case.
+pub fn run_withoutbg(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunData, String> {
+    if entry.files.len() < 2 {
+        return Err("E-MDL-112 withoutBG needs both the backbone and the coarse stage".to_string());
+    }
+    let backbone_path = ctx.models_dir.join(&entry.files[0].name);
+    let coarse_path = ctx.models_dir.join(&entry.files[1].name);
+
+    let t0 = Instant::now();
+    ctx.progress(&entry.id, "load", 0, 2, "backbone session");
+    let mut backbone = ctx.engine.load(&backbone_path)?;
+    ctx.progress(&entry.id, "load", 1, 2, "coarse session");
+    let mut coarse = ctx.engine.load(&coarse_path)?;
+    let load_ms = t0.elapsed().as_millis() as u64;
+    ctx.progress(&entry.id, "load", 2, 2, &format!("sessions ready in {load_ms} ms"));
+
+    let t1 = Instant::now();
+    let src = imgutil::load_rgb(input)?;
+    let (ow, oh) = src.dimensions();
+    let matte_in = imgutil::resize_rgb(&src, 448, 448);
+    let depth_in = imgutil::resize_rgb(&src, 518, 518);
+    ctx.progress(&entry.id, "preprocess", 1, 1, &format!("{ow}x{oh} -> 448 + 518"));
+    let m = tensor([1, 3, 448, 448], imgutil::to_nchw_unit(&matte_in))?;
+    ctx.progress(&entry.id, "inference", 0, 2, "backbone");
+    let bname = ctx.engine.input_name(&backbone, 0);
+    let bouts = engine::run_named(&mut backbone, &bname, m)?;
+    let (_, logits) = engine::output_named(&bouts, "route_logits")?;
+    let (s0, d0) = engine::output_named(&bouts, "f0")?;
+    let (s1, d1) = engine::output_named(&bouts, "f1")?;
+    let (s2, d2) = engine::output_named(&bouts, "f2")?;
+    let (s3, d3) = engine::output_named(&bouts, "f3")?;
+    drop(bouts);
+    drop(backbone);
+    let route = route_category(&logits);
+    ctx.progress(&entry.id, "inference", 1, 2, &format!("route: {route}"));
+
+    let four = |sh: Vec<i64>, data: Vec<f32>| -> Result<ort::value::Tensor<f32>, String> {
+        ort::value::Tensor::from_array((sh, data)).map_err(|e| format!("E-RUN-216 feature tensor: {e}"))
+    };
+    let t_depth = tensor([1, 3, 518, 518], imgutil::to_nchw_unit(&depth_in))?;
+    let t_matte = tensor([1, 3, 448, 448], imgutil::to_nchw_unit(&matte_in))?;
+    let outs = engine::run_withoutbg(&mut coarse, t_depth, t_matte, four(s0, d0)?, four(s1, d1)?, four(s2, d2)?, four(s3, d3)?)?;
+    let raw = engine::first_f32(&outs)?;
+    let run_ms = t1.elapsed().as_millis() as u64;
+    ctx.progress(&entry.id, "inference", 2, 2, &format!("{run_ms} ms"));
+    drop(outs);
+    drop(coarse);
+
+    if raw.len() < 448 * 448 {
+        return Err(format!("E-POST-223 alpha output too small: {} values", raw.len()));
+    }
+    let mask_small = imgutil::mask_from_output(&raw, 448, 448, false, true);
+    let mask = imgutil::resize_gray(&mask_small, ow, oh);
+    let rgba = imgutil::cutout(&src, &mask);
+    let out = ctx.out_path(&entry.id, "png");
+    imgutil::save_rgba(&rgba, &out)?;
+    ctx.progress(&entry.id, "encode", 1, 1, "png written");
+    let total: u64 = mask.pixels().map(|p| p[0] as u64).sum();
+    let mean_alpha = total as f32 / (ow as f32 * oh as f32);
+    Ok(RunData {
+        load_ms,
+        run_ms,
+        output: Some(out),
+        text: Some(format!("route: {route}")),
+        info: json!({"input_size": [ow, oh], "working_size": [448, 448], "depth_size": [518, 518],
+                     "route": route, "route_logits": logits, "mean_alpha": mean_alpha}),
+    })
+}
+
+fn route_category(logits: &[f32]) -> String {
+    const CATS: [&str; 6] = ["fine_strand", "soft_detail", "transparency", "hard_opaque", "flat_scene", "vehicle"];
+    let mut best = 0usize;
+    for (i, v) in logits.iter().enumerate().take(6) {
+        if *v > logits[best] {
+            best = i;
+        }
+    }
+    CATS.get(best).copied().unwrap_or("unknown").to_string()
+}
+
 fn run_simple_matte(
     entry: &ModelEntry,
     input: &Path,

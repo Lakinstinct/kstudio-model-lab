@@ -109,6 +109,7 @@ pub fn run(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Outcome {
         "matte_u2net" => bg::run_u2net(entry, input, ctx),
         "matte_modnet" => bg::run_modnet(entry, input, ctx),
         "matte_birefnet" => bg::run_birefnet(entry, input, ctx),
+        "matte_withoutbg" => bg::run_withoutbg(entry, input, ctx),
         "upscale_esrgan" => upscale::run_esrgan(entry, input, ctx),
         "face_yunet" => face::run_yunet(entry, input, ctx),
         "color_classic" => color::run_classic(entry, input, ctx),

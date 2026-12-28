@@ -45,6 +45,21 @@ fn main() {
         }
     };
 
+    if let Some(path) = arg("--probe-model") {
+        match engine.load(std::path::Path::new(&path)) {
+            Ok(s) => {
+                for o in s.inputs() {
+                    println!("IN  {} {:?}", o.name(), o.dtype());
+                }
+                for o in s.outputs() {
+                    println!("OUT {} {:?}", o.name(), o.dtype());
+                }
+            }
+            Err(e) => println!("LOAD FAILED {e}"),
+        }
+        return;
+    }
+
     if flag("--probe") {
         for m in &manifest.models {
             if m.files.is_empty() {
