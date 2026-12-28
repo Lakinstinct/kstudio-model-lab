@@ -30,6 +30,10 @@ This file is generated from the manifest and checked in CI: a model without a ro
 | remove.bg (API, now Leonardo) (`removebg_api`) | remove.bg (Canva / Leonardo) | commercial API | API key he owns, price per image not verified here, check remove.bg/pricing | paid | https://www.remove.bg/api |
 | Photoroom (API) (`photoroom_api`) | Photoroom | commercial API | API key he owns, price per image not verified here, check photoroom.com/api/pricing | paid | https://www.remove.bg/api |
 | withoutBG open weights (`withoutbg`) | withoutBG (Imran Kocabiyik), built with DINOv3 by Meta | Apache-2.0 AND LicenseRef-DINOv3 | Apache-2.0 for withoutBG's own weights, plus Meta's DINOv3 terms for the embedded backbone; attribution required | open | licences/withoutbg-open-weights.txt |
+| ToonOut (BiRefNet fine-tune) (`toonout`) | ToonOut fine-tune by joelseytre on BiRefNet (ZhengPeng7); ONNX conversion by sprited | MIT | MIT on the fine-tune; the BiRefNet base is MIT too | open | licences/MIT.txt |
+| FeyNobg (`feynobg`) | FeyNobg, feyninc; ONNX conversion by mmahdi-sz | Apache-2.0 | Apache-2.0 weights; the original pipeline uses SAM3, which is separately gated by Meta | open | licences/Apache-2.0.txt |
+| RMBG-3.0 (`rmbg30`) | RMBG-3.0, BRIA AI | BRIA RMBG licence (non-commercial, access restricted) | needs HF access approval on briaai/RMBG-3.0 plus BRIA's non-commercial terms; 16 GB weights and a GPU | gated | licences/BRIA-RMBG.txt |
+| SAM 3 (`sam3`) | SAM 3, Meta | Meta SAM licence (gated) | accept Meta's licence and request access on huggingface.co/facebook/sam3 | gated | https://huggingface.co/facebook/sam3 |
 
 ## Attribution shown in the app
 

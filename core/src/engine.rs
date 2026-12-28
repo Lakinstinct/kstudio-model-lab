@@ -73,6 +73,8 @@ pub fn run_named<'s>(
         "x" => session.run(ort::inputs! {"x" => t}),
         "input_image" => session.run(ort::inputs! {"input_image" => t}),
         "rgb_matting" => session.run(ort::inputs! {"rgb_matting" => t}),
+        "image" => session.run(ort::inputs! {"image" => t}),
+        "images" => session.run(ort::inputs! {"images" => t}),
         other => return Err(format!("E-RUN-205 unsupported input name '{other}'")),
     };
     r.map_err(|e| format!("E-RUN-206 inference: {e}"))

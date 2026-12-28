@@ -33,6 +33,8 @@ export interface ModelEntry {
   licence_url: string;
   licence_file: string;
   credit: string;
+  best_for: string;
+  best_reason: string;
   test_only: boolean;
   files: FileSpec[];
 }

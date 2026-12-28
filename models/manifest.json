@@ -27,7 +27,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis)"
+      "credit": "U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis)",
+      "best_for": "portrait",
+      "best_reason": "small u2net, soft on hair; fast enough to sanity-check a photo"
     },
     {
       "id": "u2net",
@@ -55,7 +57,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis)"
+      "credit": "U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis)",
+      "best_for": "portrait",
+      "best_reason": "general saliency head, weak on hands and fine edges"
     },
     {
       "id": "isnet",
@@ -83,7 +87,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "IS-Net, Jin et al.; ONNX build distributed by rembg (danielgatis)"
+      "credit": "IS-Net, Jin et al.; ONNX build distributed by rembg (danielgatis)",
+      "best_for": "portrait",
+      "best_reason": "ISNet segmentation head at 1024, better edges than u2net"
     },
     {
       "id": "silueta",
@@ -111,7 +117,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "Silueta, a trimmed U-2-Net distributed by rembg (danielgatis)"
+      "credit": "Silueta, a trimmed U-2-Net distributed by rembg (danielgatis)",
+      "best_for": "portrait",
+      "best_reason": "trimmed u2net, same head at a quarter of the size"
     },
     {
       "id": "modnet",
@@ -139,7 +147,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "MODNet, Zhanghan Ke et al.; ONNX build by Xenova"
+      "credit": "MODNet, Zhanghan Ke et al.; ONNX build by Xenova",
+      "best_for": "portrait",
+      "best_reason": "matting head trained on portraits; fine for one face, poor with two"
     },
     {
       "id": "birefnet_lite",
@@ -167,7 +177,9 @@
       "input_size": null,
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community"
+      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community",
+      "best_for": "portrait",
+      "best_reason": "matting-trained BiRefNet at a quarter of the weights; keeps hair strands"
     },
     {
       "id": "modnet_alpha",
@@ -195,7 +207,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "MODNet, Zhanghan Ke et al.; ONNX build by Xenova"
+      "credit": "MODNet, Zhanghan Ke et al.; ONNX build by Xenova",
+      "best_for": "portrait",
+      "best_reason": "matting head, judged on alpha"
     },
     {
       "id": "birefnet_lite_alpha",
@@ -223,7 +237,9 @@
       "input_size": null,
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community"
+      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community",
+      "best_for": "portrait",
+      "best_reason": "matting-trained BiRefNet, judged on alpha"
     },
     {
       "id": "realesrgan_x4plus",
@@ -251,7 +267,9 @@
       "input_size": null,
       "licence_url": "https://opensource.org/license/bsd-3-clause",
       "licence_file": "licences/BSD-3-Clause.txt",
-      "credit": "Real-ESRGAN, Xintao Wang et al.; ONNX conversion by imgdesignart"
+      "credit": "Real-ESRGAN, Xintao Wang et al.; ONNX conversion by imgdesignart",
+      "best_for": "real scene",
+      "best_reason": "general 4x upscaler with JPEG and noise in its degradation model"
     },
     {
       "id": "yunet",
@@ -279,7 +297,9 @@
       "input_size": null,
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "YuNet, Shiqi Yu; model distributed by OpenCV Zoo"
+      "credit": "YuNet, Shiqi Yu; model distributed by OpenCV Zoo",
+      "best_for": "portrait",
+      "best_reason": "face detector with five landmarks for passport crops"
     },
     {
       "id": "color_classic",
@@ -300,7 +320,9 @@
       "input_size": null,
       "licence_url": "",
       "licence_file": "",
-      "credit": "Grey-world and percentile stretch, written for this repo; no third-party model"
+      "credit": "Grey-world and percentile stretch, written for this repo; no third-party model",
+      "best_for": "portrait",
+      "best_reason": "neutral grey-world balance; safest on skin tones"
     },
     {
       "id": "lama",
@@ -328,7 +350,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "LaMa, Samsung AI Center Moscow (advimman); ONNX build by Carve"
+      "credit": "LaMa, Samsung AI Center Moscow (advimman); ONNX build by Carve",
+      "best_for": "real scene",
+      "best_reason": "large-hole inpainting, removes whole objects"
     },
     {
       "id": "migan",
@@ -356,7 +380,9 @@
       "input_size": null,
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "MI-GAN, Picsart AI Research; ONNX build by anyisalin"
+      "credit": "MI-GAN, Picsart AI Research; ONNX build by anyisalin",
+      "best_for": "product",
+      "best_reason": "small-defect inpainting, built for phones"
     },
     {
       "id": "vtracer",
@@ -377,7 +403,9 @@
       "input_size": null,
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "VTracer, VisionCortex"
+      "credit": "VTracer, VisionCortex",
+      "best_for": "product",
+      "best_reason": "colour-layer tracing for flat art and logos"
     },
     {
       "id": "ppocr_v4",
@@ -417,7 +445,9 @@
       "input_size": null,
       "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
       "licence_file": "licences/Apache-2.0.txt",
-      "credit": "PP-OCRv4, PaddlePaddle; ONNX distribution by RapidOCR (SWHL)"
+      "credit": "PP-OCRv4, PaddlePaddle; ONNX distribution by RapidOCR (SWHL)",
+      "best_for": "real scene",
+      "best_reason": "document text detection and recognition"
     },
     {
       "id": "rmbg14",
@@ -445,7 +475,9 @@
       ],
       "licence_url": "https://bria.ai/bria-huggingface-model-license-agreement/",
       "licence_file": "licences/BRIA-RMBG.txt",
-      "credit": "RMBG-1.4, BRIA AI"
+      "credit": "RMBG-1.4, BRIA AI",
+      "best_for": "product",
+      "best_reason": "ISNet head trained on product and commercial imagery"
     },
     {
       "id": "rmbg20",
@@ -473,7 +505,9 @@
       ],
       "licence_url": "https://creativecommons.org/licenses/by-nc/4.0/",
       "licence_file": "licences/CC-BY-NC-4.0.txt",
-      "credit": "RMBG-2.0, BRIA AI"
+      "credit": "RMBG-2.0, BRIA AI",
+      "best_for": "portrait",
+      "best_reason": "BiRefNet head, strong on people and product"
     },
     {
       "id": "birefnet_full",
@@ -501,7 +535,9 @@
       ],
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community"
+      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community",
+      "best_for": "portrait",
+      "best_reason": "matting-trained BiRefNet, the single-portrait leader"
     },
     {
       "id": "ultrasharp",
@@ -528,7 +564,9 @@
       ],
       "licence_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
       "licence_file": "licences/CC-BY-NC-SA-4.0.txt",
-      "credit": "4x-UltraSharp, Kim2091"
+      "credit": "4x-UltraSharp, Kim2091",
+      "best_for": "portrait",
+      "best_reason": "ESRGAN fine-tune; claimed best on compressed JPEGs"
     },
     {
       "id": "ben2",
@@ -556,7 +594,9 @@
       ],
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "BEN2, PramaLLC"
+      "credit": "BEN2, PramaLLC",
+      "best_for": "portrait",
+      "best_reason": "BiRefNet-family matting head used by BG Removal Plus"
     },
     {
       "id": "florence2",
@@ -583,7 +623,9 @@
       ],
       "licence_url": "https://opensource.org/license/mit",
       "licence_file": "licences/MIT.txt",
-      "credit": "Florence-2, Microsoft; ONNX build by onnx-community"
+      "credit": "Florence-2, Microsoft; ONNX build by onnx-community",
+      "best_for": "real scene",
+      "best_reason": "invoice fields rather than raw lines"
     },
     {
       "id": "surya",
@@ -603,7 +645,9 @@
       "files": [],
       "licence_url": "https://huggingface.co/datalab-to/surya-ocr-2.5",
       "licence_file": "licences/OpenRAIL-M.txt",
-      "credit": "Surya, Datalab"
+      "credit": "Surya, Datalab",
+      "best_for": "real scene",
+      "best_reason": "layout and reading order on documents"
     },
     {
       "id": "removebg_api",
@@ -623,7 +667,9 @@
       "files": [],
       "licence_url": "https://www.remove.bg/api",
       "licence_file": "",
-      "credit": "remove.bg (Canva / Leonardo)"
+      "credit": "remove.bg (Canva / Leonardo)",
+      "best_for": "product",
+      "best_reason": "the commercial benchmark everyone compares against"
     },
     {
       "id": "photoroom_api",
@@ -643,7 +689,9 @@
       "files": [],
       "licence_url": "https://www.remove.bg/api",
       "licence_file": "",
-      "credit": "Photoroom"
+      "credit": "Photoroom",
+      "best_for": "product",
+      "best_reason": "strong on product photos"
     },
     {
       "id": "withoutbg",
@@ -677,7 +725,113 @@
           "size": 104110432,
           "sha256": "cd40bdd56770b78e9a3593aa6dbbd28cf20ed4f6861c3a1644504d585ea3e4fd"
         }
-      ]
+      ],
+      "best_for": "real scene",
+      "best_reason": "router plus depth pass; picks matting or BiRefNet per photo"
+    },
+    {
+      "id": "toonout",
+      "job": "bg_removal",
+      "name": "ToonOut (BiRefNet fine-tune)",
+      "kind": "matte_birefnet",
+      "licence": "MIT",
+      "params": "220.7M",
+      "size_note": "492 MB fp16 ONNX",
+      "cpu_note": "1024 working size, about 1.8 GB peak",
+      "input_size": 1024,
+      "notes": "BiRefNet fine-tuned on illustration and anime, open code, weights and data. Best on cartoon and flat-art edges, not a portrait model.",
+      "needs": "open",
+      "needs_note": "MIT on the fine-tune; the BiRefNet base is MIT too",
+      "price": "",
+      "permission": "",
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "ToonOut fine-tune by joelseytre on BiRefNet (ZhengPeng7); ONNX conversion by sprited",
+      "test_only": false,
+      "files": [
+        {
+          "name": "toonout_fp16.onnx",
+          "url": "https://huggingface.co/sprited/birefnet-toonout-onnx/resolve/main/birefnet-toonout-fp16.onnx",
+          "size": 492381880,
+          "sha256": ""
+        }
+      ],
+      "best_for": "product",
+      "best_reason": "BiRefNet fine-tuned on illustration; flat-art and cartoon edges"
+    },
+    {
+      "id": "feynobg",
+      "job": "bg_removal",
+      "name": "FeyNobg",
+      "kind": "matte_birefnet",
+      "licence": "Apache-2.0",
+      "params": "0.3B",
+      "size_note": "582 MB fp16 ONNX",
+      "cpu_note": "1024 working size, about 2 GB peak",
+      "input_size": 1024,
+      "notes": "BiRefNet-family 0.3B model from feyninc, claimed strongest published matting; wraps SAM3 in the original pipeline. The ONNX here is a community conversion, not official.",
+      "needs": "open",
+      "needs_note": "Apache-2.0 weights; the original pipeline uses SAM3, which is separately gated by Meta",
+      "price": "",
+      "permission": "",
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "FeyNobg, feyninc; ONNX conversion by mmahdi-sz",
+      "test_only": false,
+      "files": [
+        {
+          "name": "feynobg_fp16.onnx",
+          "url": "https://huggingface.co/mmahdi-sz/FeyNobg-ONNX/resolve/main/feynobg_fp16.onnx",
+          "size": 582348939,
+          "sha256": ""
+        }
+      ],
+      "best_for": "portrait",
+      "best_reason": "0.3B BiRefNet-family matting model"
+    },
+    {
+      "id": "rmbg30",
+      "job": "bg_removal",
+      "name": "RMBG-3.0",
+      "kind": "",
+      "licence": "BRIA RMBG licence (non-commercial, access restricted)",
+      "params": "diffusion transformer, about 16 GB of weights",
+      "size_note": "16.2 GB safetensors, no ONNX",
+      "cpu_note": "GPU class",
+      "notes": "BRIA's own benchmark ranks it first on hard images. Diffusion transformer: 16 GB of weights, so it is a workstation job, and the repo is access-restricted.",
+      "needs": "gated",
+      "needs_note": "needs HF access approval on briaai/RMBG-3.0 plus BRIA's non-commercial terms; 16 GB weights and a GPU",
+      "price": "",
+      "permission": "BRIA, https://bria.ai/pricing; access request on https://huggingface.co/briaai/RMBG-3.0",
+      "licence_url": "https://bria.ai/bria-huggingface-model-license-agreement/",
+      "licence_file": "licences/BRIA-RMBG.txt",
+      "credit": "RMBG-3.0, BRIA AI",
+      "test_only": true,
+      "files": [],
+      "best_for": "group",
+      "best_reason": "built to keep every person in a group, close mesh gaps and keep logos"
+    },
+    {
+      "id": "sam3",
+      "job": "bg_removal",
+      "name": "SAM 3",
+      "kind": "",
+      "licence": "Meta SAM licence (gated)",
+      "params": "",
+      "size_note": "no local ONNX here",
+      "cpu_note": "GPU class",
+      "notes": "The segmenter FeyNobg wraps. Gated on Hugging Face and licensed by Meta; listed because the strongest matting models are built on it.",
+      "needs": "gated",
+      "needs_note": "accept Meta's licence and request access on huggingface.co/facebook/sam3",
+      "price": "",
+      "permission": "Meta, via https://huggingface.co/facebook/sam3",
+      "licence_url": "https://huggingface.co/facebook/sam3",
+      "licence_file": "",
+      "credit": "SAM 3, Meta",
+      "test_only": true,
+      "files": [],
+      "best_for": "group",
+      "best_reason": "promptable segmenter; the backbone the strongest matting models wrap"
     }
   ]
 }

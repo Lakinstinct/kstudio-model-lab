@@ -128,15 +128,27 @@ fn run_simple_matte(
     minmax: bool,
 ) -> Result<RunData, String> {
     let model_path = ctx.models_dir.join(&entry.files[0].name);
-    // Preflight: a 1024 working size needs roughly 1.6 GB of activations on
-    // top of the weights. Refusing with a code beats being killed by the OS.
-    if size >= 1024 {
+    // Preflight: a 1024 working size needs roughly 1.8 GB of activations on top
+    // of the weights. On a smaller machine the same graph runs at 512 for about
+    // a quarter of the memory, so fall back to that and say so, rather than
+    // being killed by the OS or refusing outright.
+    let mut size = size;
+    let mut reduced_from: Option<u32> = None;
+    let allow_heavy = std::env::var("KSLAB_NO_REDUCE").is_ok();
+    if size >= 1024 && !allow_heavy {
         let need_mb = 1800u64;
         let free_mb = crate::sys::available_mb();
         if free_mb > 0 && free_mb < need_mb {
-            return Err(format!(
-                "E-MDL-120 needs about {need_mb} MB free for a {size}x{size} pass, only {free_mb} MB available"
-            ));
+            reduced_from = Some(size);
+            size = 512;
+            ctx.log.warn(
+                "model.preflight",
+                "MDL-121",
+                json!({"model": entry.id, "requested": reduced_from, "using": size,
+                       "needed_mb": need_mb, "free_mb": free_mb,
+                       "detail": "reduced working size to fit available memory"}),
+            );
+            ctx.progress(&entry.id, "preprocess", 0, 1, &format!("reduced to {size}x{size} to fit memory"));
         }
     }
     let t0 = Instant::now();
@@ -155,7 +167,17 @@ fn run_simple_matte(
     let name = ctx.engine.input_name(&session, 0);
     let t = tensor([1, 3, size as i64, size as i64], data)?;
     ctx.progress(&entry.id, "inference", 0, 1, "single pass");
-    let outs = engine::run_named(&mut session, &name, t)?;
+    let outs = match engine::run_named(&mut session, &name, t) {
+        Ok(o) => o,
+        Err(e) if e.contains("invalid dimensions") && reduced_from.is_some() => {
+            let free_mb = crate::sys::available_mb();
+            return Err(format!(
+                "E-MDL-122 this export is fixed at {}x{} and needs about 2000 MB; only {free_mb} MB free",
+                reduced_from.unwrap_or(size), reduced_from.unwrap_or(size)
+            ));
+        }
+        Err(e) => return Err(e),
+    };
     let raw = engine::first_f32(&outs)?;
     let run_ms = t1.elapsed().as_millis() as u64;
     ctx.progress(&entry.id, "inference", 1, 1, &format!("{run_ms} ms"));
@@ -182,6 +204,7 @@ fn run_simple_matte(
         run_ms,
         output: Some(out),
         text: None,
-        info: json!({"input_size": [ow, oh], "working_size": [size, size], "mean_alpha": mean_alpha}),
+        info: json!({"input_size": [ow, oh], "working_size": [size, size],
+                     "reduced_from": reduced_from, "mean_alpha": mean_alpha}),
     })
 }

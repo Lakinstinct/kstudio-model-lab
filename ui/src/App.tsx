@@ -35,6 +35,7 @@ export default function App() {
   const [zoom, setZoom] = useState<"fit" | "100">("fit");
   const [mask, setMask] = useState<MaskRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bestFilter, setBestFilter] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
 
   const refreshStatus = useCallback(async () => {
@@ -72,10 +73,15 @@ export default function App() {
     };
   }, []);
 
-  const models = useMemo(
-    () => (manifest ? manifest.models.filter((m) => m.job === job) : []),
-    [manifest, job],
-  );
+  const models = useMemo(() => {
+    if (!manifest) return [];
+    const inJob = manifest.models.filter((m) => m.job === job);
+    const filtered =
+      bestFilter === "all" ? inJob : inJob.filter((m) => (m.best_for || "").includes(bestFilter));
+    return [...filtered].sort(
+      (a, b) => (a.best_for || "").localeCompare(b.best_for || "") || a.name.localeCompare(b.name),
+    );
+  }, [manifest, job, bestFilter]);
 
   useEffect(() => {
     if (models.length && !models.some((m) => m.id === selected)) setSelected(models[0].id);
@@ -191,6 +197,21 @@ export default function App() {
               </button>
             ))}
           </div>
+          <div className="flex flex-wrap gap-1 border-b border-line-soft px-2 py-1.5">
+            {["all", "portrait", "group", "real scene", "product"].map((b) => (
+              <button
+                key={b}
+                onClick={() => setBestFilter(b)}
+                className={`rounded border px-1.5 py-0.5 text-[10px] ${
+                  bestFilter === b
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-line text-muted"
+                }`}
+              >
+                {b}
+              </button>
+            ))}
+          </div>
           <div className="min-h-0 flex-1 overflow-auto">
             {models.map((m) => {
               const st = statuses[m.id];
@@ -216,6 +237,9 @@ export default function App() {
                     <span className="truncate">{m.licence}</span>
                     <span>·</span>
                     <span className="truncate">{m.size_note}</span>
+                    {m.best_for && (
+                      <span className="ml-auto shrink-0 text-accent">{m.best_for}</span>
+                    )}
                   </div>
                   {active && pr && (
                     <div className="mt-1 pl-3.5">
@@ -342,6 +366,9 @@ function ModelDetail({
         )}
       </div>
       <div className="mt-0.5 text-ink-soft">{model.notes}</div>
+      <div className="mt-0.5 text-[10px] text-ink-soft">
+        best for {model.best_for}: {model.best_reason}
+      </div>
       <div className="mt-0.5 text-[10px] text-muted">
         {model.credit}
         {" · "}
