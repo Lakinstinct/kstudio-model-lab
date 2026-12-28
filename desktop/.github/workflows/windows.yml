@@ -1,0 +1,37 @@
+name: windows-build
+on:
+  push:
+    branches: ['labs/**']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lint and licence check
+        working-directory: labs
+        run: |
+          npx --yes oxlint@latest assets functions scripts
+          npx --yes oxfmt@latest --check assets functions scripts
+          node scripts/check-licences.mjs
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the portable exe
+        working-directory: desktop/src-tauri
+        run: cargo build --release
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build the installer
+        working-directory: desktop
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\kstudio-labs.iss'
+      - name: Collect artefacts
+        run: |
+          mkdir out
+          copy desktop\src-tauri\target\release\kstudio-labs.exe out\KStudio-Labs-0.1.0-portable.exe
+          copy desktop\dist\KStudio-Labs-0.1.0-setup.exe out\KStudio-Labs-0.1.0-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kstudio-labs-windows
+          path: out/*
