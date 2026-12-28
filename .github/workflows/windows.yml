@@ -46,23 +46,66 @@ jobs:
       - name: Build Rust core and run its tests
         run: cargo test --release --manifest-path core/Cargo.toml
 
-      - name: Build the desktop app and the NSIS installer
-        run: npx --yes @tauri-apps/cli@^2 build
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ""
+      - name: Build the app (no bundle)
+        run: npx --yes @tauri-apps/cli@^2 build --no-bundle
 
-      - name: Collect the installer
+      - name: Portable exe
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter *.exe | Select-Object -First 1
-          if (-not $exe) { throw "no installer produced" }
-          Copy-Item $exe.FullName "KStudio-Model-Lab-setup.exe"
-          Get-Item "KStudio-Model-Lab-setup.exe" | Format-List Name, Length
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "src-tauri/target/release/KStudio Model Lab.exe" "dist/KStudio-Model-Lab-portable.exe"
+          Get-FileHash dist/KStudio-Model-Lab-portable.exe -Algorithm SHA256 | Format-List
+
+      - name: Headless self-test on a real photo
+        shell: pwsh
+        run: |
+          & "dist/KStudio-Model-Lab-portable.exe" --selftest --model u2netp --photo "$PWD\test\portrait.jpg" --out "$PWD\selftest-out" 2>&1 | Tee-Object -FilePath selftest.txt
+          if ($LASTEXITCODE -ne 0) { throw "selftest exited $LASTEXITCODE" }
+          Get-ChildItem selftest-out -Recurse | Format-Table Name, Length
+          $png = Get-ChildItem selftest-out -Filter *.png | Select-Object -First 1
+          if (-not $png) { throw "selftest wrote no image" }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build the Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          & $iscc "installer\kstudio-model-lab.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC exited $LASTEXITCODE" }
+          Get-ChildItem dist | Format-Table Name, Length
+          Get-FileHash dist\KStudio-Model-Lab-setup.exe -Algorithm SHA256 | Format-List
+
+      - name: Launch the app and screenshot it running a model
+        shell: pwsh
+        run: |
+          $exe = "$PWD\dist\KStudio-Model-Lab-portable.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--photo","$PWD\test\portrait.jpg","--model","u2netp","--autorun" -PassThru
+          Start-Sleep -Seconds 50
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\dist\app-running.png")
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Get-Item "$PWD\dist\app-running.png" | Format-List Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KStudio-Model-Lab-setup
-          path: KStudio-Model-Lab-setup.exe
+          name: KStudio-Model-Lab-windows
+          path: |
+            dist/KStudio-Model-Lab-portable.exe
+            dist/KStudio-Model-Lab-setup.exe
+            dist/app-running.png
+            selftest.txt
+            selftest-out/*.png
           retention-days: 14
 
       - name: Attach to a release when this is a version branch
@@ -72,4 +115,6 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: KStudio Model Lab ${{ github.ref_name }}
           body: Unsigned test build. Models are not bundled; the app downloads them on first run.
-          files: KStudio-Model-Lab-setup.exe
+          files: |
+            dist/KStudio-Model-Lab-setup.exe
+            dist/KStudio-Model-Lab-portable.exe

@@ -176,7 +176,7 @@ async fn ensure_models(app: tauri::AppHandle, ids: Vec<String>) -> Result<(), St
 }
 
 #[tauri::command]
-async fn run(
+async fn run_models(
     app: tauri::AppHandle,
     models: Vec<String>,
     photo: String,
@@ -221,6 +221,99 @@ async fn run(
     })
     .await
     .map_err(|e| format!("E-RUN-231 run task: {e}"))?
+}
+
+fn arg_value(name: &str) -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == name {
+            return args.get(i + 1).cloned();
+        }
+        if let Some(rest) = args[i].strip_prefix(&format!("{name}=")) {
+            return Some(rest.to_string());
+        }
+        i += 1;
+    }
+    None
+}
+
+#[derive(Serialize)]
+struct Startup {
+    photo: Option<String>,
+    model: Option<String>,
+    autorun: bool,
+}
+
+/// Flags the window uses when it is launched with a photo, so a test run can be
+/// driven from the command line and screenshotted without a human clicking.
+#[tauri::command]
+fn startup() -> Startup {
+    Startup {
+        photo: arg_value("--photo"),
+        model: arg_value("--model"),
+        autorun: std::env::args().any(|a| a == "--autorun"),
+    }
+}
+
+fn data_root() -> PathBuf {
+    let base = std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."));
+    base.join("kstudio-model-lab")
+}
+
+/// Headless proof path: the shipped binary runs one model on one photo with no
+/// window, prints the outcome as JSON and writes the result. This is what CI
+/// uses to prove the compiled artefact works, not just that it built.
+pub fn selftest() -> i32 {
+    let photo = match arg_value("--photo") {
+        Some(p) => PathBuf::from(p),
+        None => {
+            eprintln!("E-IO-430 --photo is required");
+            return 2;
+        }
+    };
+    let model_id = arg_value("--model").unwrap_or_else(|| "u2netp".to_string());
+    let models_dir = arg_value("--models").map(PathBuf::from).unwrap_or_else(|| data_root().join("models"));
+    let out_dir = arg_value("--out").map(PathBuf::from).unwrap_or_else(|| data_root().join("out"));
+    std::fs::create_dir_all(&models_dir).ok();
+    std::fs::create_dir_all(&out_dir).ok();
+    let log = Logger::new(Some(out_dir.join("selftest.log")));
+    let manifest = Manifest::embedded();
+    let Some(entry) = manifest.get(&model_id) else {
+        eprintln!("E-MDL-109 unknown model {model_id}");
+        return 2;
+    };
+    if !entry.files.is_empty() {
+        let dl = Downloader { dir: models_dir.clone(), log: &log, on_progress: &|p| {
+            eprintln!("download {} {}/{}", p.file, p.done, p.total);
+        }};
+        if let Err(e) = dl.ensure(entry) {
+            eprintln!("{e}");
+            return 3;
+        }
+    }
+    let engine = match Engine::new(4) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("{e}");
+            return 4;
+        }
+    };
+    let progress = |p: jobs::Progress| eprintln!("[{}] {} {}/{} {}", p.model, p.stage, p.done, p.total, p.note);
+    let ctx = Ctx {
+        engine: &engine,
+        log: &log,
+        models_dir: &models_dir,
+        out_dir: &out_dir,
+        mask: None,
+        run_id: format!("selftest-{model_id}"),
+        on_progress: &progress,
+    };
+    let outcome = jobs::run(entry, &photo, &ctx);
+    println!("{}", serde_json::to_string(&outcome).unwrap_or_default());
+    if outcome.ok { 0 } else { 1 }
 }
 
 fn chrono_stamp() -> String {
@@ -283,7 +376,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            manifest, settings, status, log_tail, pick_photo, read_image, reveal, ensure_models, run
+            manifest, settings, status, log_tail, pick_photo, read_image, reveal, ensure_models, run_models, startup
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

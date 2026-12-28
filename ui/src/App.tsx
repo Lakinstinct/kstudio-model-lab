@@ -54,6 +54,26 @@ export default function App() {
         setLogs(tail);
         setSelected(m.models[0]?.id ?? null);
         await refreshStatus();
+        // Launched with a photo (a test run), so load it and optionally run at once.
+        const boot = await api.startup();
+        if (boot.photo) {
+          setPhoto(boot.photo);
+          setPhotoUrl(await api.readImage(boot.photo));
+          const first = boot.model ?? m.models[0]?.id ?? null;
+          if (first) setSelected(first);
+          if (boot.autorun && first) {
+            setBusy(true);
+            try {
+              await api.ensureModels([first]);
+              const [outcome] = await api.run([first], boot.photo, null);
+              setResults({ [outcome.model]: { outcome, url: await resultUrl(outcome) } });
+            } catch (e) {
+              setError(String(e));
+            } finally {
+              setBusy(false);
+            }
+          }
+        }
       } catch (e) {
         setError(String(e));
       }
