@@ -21,7 +21,8 @@ export const api = {
   ensureModels: (ids: string[]) => invoke<void>("ensure_models", { ids }),
   run: (models: string[], photo: string, mask: MaskRect | null) =>
     invoke<Outcome[]>("run_models", { models, photo, mask }),
-  startup: () => invoke<{ photo: string | null; model: string | null; autorun: boolean }>("startup"),
+  startup: () =>
+    invoke<{ photo: string | null; model: string | null; autorun: boolean }>("startup"),
   onProgress: (cb: (p: Progress) => void) =>
     listen<Progress>("run://progress", (e) => cb(e.payload)),
   onDownload: (cb: (p: { file: string; done: number; total: number }) => void) =>
