@@ -17,6 +17,14 @@ jobs:
           npx --yes oxlint@latest assets functions scripts
           npx --yes oxfmt@latest --check assets functions scripts
           node scripts/check-licences.mjs
+      - name: Make the packaged app self-test on launch
+        shell: pwsh
+        run: |
+          $p = 'labs/index.html'
+          $html = Get-Content $p -Raw
+          $inject = '<script>if(!location.search){location.replace("index.html?selftest=1&model=mediapipe-selfie")}</script>'
+          if ($html -notmatch 'selftest=1') { $html = $html -replace '</head>', "$inject</head>" }
+          Set-Content $p $html -NoNewline
       - uses: dtolnay/rust-toolchain@stable
       - name: Build the portable exe
         working-directory: desktop/src-tauri
@@ -26,6 +34,21 @@ jobs:
       - name: Build the installer
         working-directory: desktop
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\kstudio-labs.iss'
+      - name: Launch the app and capture the window
+        shell: pwsh
+        run: |
+          $exe = 'desktop\src-tauri\target\release\kstudio-labs.exe'
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 45
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $bmp.Save("$PWD\out\window-selftest.png")
+          "window title: " + $proc.MainWindowTitle | Out-File out\window-title.txt
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
       - name: Collect artefacts
         run: |
           mkdir out

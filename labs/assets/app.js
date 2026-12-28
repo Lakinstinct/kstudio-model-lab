@@ -635,4 +635,35 @@ async function boot() {
   window.__appReady = true;
 }
 
-boot();
+// Self-test hook for the desktop build: ?selftest=1&model=modnet-q8 runs one model on a bundled
+// photo and puts the result on screen, so a screenshot of the window is the proof.
+async function selftest() {
+  const params = new URLSearchParams(location.search);
+  const modelId = params.get('model') || 'mediapipe-selfie';
+  const banner = document.createElement('div');
+  banner.id = 'selftest';
+  banner.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;background:#1d3a55;color:#e8eaed;padding:8px 12px;font:13px ui-monospace,monospace';
+  banner.textContent = `selftest: loading ${modelId}`;
+  document.body.appendChild(banner);
+  try {
+    const res = await fetch('./assets/selftest-photo.jpg');
+    const blob = await res.blob();
+    await loadFile(new File([blob], 'selftest-photo.jpg', { type: 'image/jpeg' }));
+    const m = modelsFor(state.job).find((x) => x.id === modelId) || modelsFor('bg')[0];
+    await runModel(m);
+    const r = state.results.get(m.id);
+    banner.textContent = r && !r.error
+      ? `SELFTEST OK · ${m.name} · ${r.ms} ms · ${state.bitmap.width}x${state.bitmap.height}`
+      : `SELFTEST FAILED · ${m.name} · ${r ? r.error : 'no result'}`;
+    banner.style.background = r && !r.error ? '#245c40' : '#7a2b2b';
+    document.title = r && !r.error ? 'SELFTEST OK' : 'SELFTEST FAILED';
+  } catch (e) {
+    banner.textContent = 'SELFTEST FAILED · ' + String(e.message || e);
+    banner.style.background = '#7a2b2b';
+    document.title = 'SELFTEST FAILED';
+  }
+}
+
+boot().then(() => {
+  if (new URLSearchParams(location.search).has('selftest')) selftest();
+});
