@@ -1,0 +1,638 @@
+import { JOBS, modelsFor, NEEDS_LABEL } from './engines/models.js';
+import { logSink, log, fmtBytes } from './engines/core.js';
+import { runSeg } from './engines/seg.js';
+import { runUpscale } from './engines/upscale.js';
+import { runYunet, runMediaPipeFace, passportCrop } from './engines/face.js';
+import { runColour } from './engines/colour.js';
+import { runInpaint } from './engines/inpaint.js';
+import { runVector } from './engines/vector.js';
+import { runOcr } from './engines/ocr.js';
+
+const state = {
+  bitmap: null,
+  job: 'bg',
+  results: new Map(),
+  running: new Set(),
+  crop: { x: 0.5, y: 0.35, size: 220 },
+  mask: null,
+  maskMode: false,
+  preset: 'in',
+  bestFilter: 'all',
+  bestSort: false,
+};
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+/* ---------- log ---------- */
+const logLines = [];
+logSink.fn = (level, msg) => {
+  const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  const line = `${t} ${level.toUpperCase().padEnd(5)} ${msg}`;
+  logLines.push({ level, line });
+  const ol = $('#loglines');
+  const li = el('li', level, line);
+  ol.appendChild(li);
+  ol.scrollTop = ol.scrollHeight;
+  const st = $('#logstate');
+  if (st) st.textContent = msg.length > 70 ? msg.slice(0, 70) + '…' : msg;
+};
+function setMascot(stateName) {
+  const m = $('#mascot');
+  if (m && m.setAttribute) m.setAttribute('data-state', stateName);
+}
+function refreshMascot() {
+  if (state.running.size > 0) {
+    setMascot('working');
+    return;
+  }
+  const anyErr = [...state.results.values()].some((r) => r.error);
+  const anyOk = [...state.results.values()].some((r) => !r.error);
+  setMascot(anyErr && !anyOk ? 'error' : anyOk ? 'done' : 'idle');
+}
+
+/* ---------- tabs ---------- */
+function buildTabs() {
+  const nav = $('#tabs');
+  nav.innerHTML = '';
+  for (const job of JOBS) {
+    const b = el('button', null, job.label);
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(job.id === state.job));
+    b.onclick = () => {
+      state.job = job.id;
+      state.results.clear();
+      state.running.clear();
+      buildTabs();
+      renderPanel();
+    };
+    nav.appendChild(b);
+  }
+}
+
+/* ---------- panel ---------- */
+function renderPanel() {
+  const job = JOBS.find((j) => j.id === state.job);
+  $('#jobtitle').textContent = job.label;
+  $('#jobnote').textContent = job.note;
+  renderModels();
+  renderResults();
+  renderDetail();
+  renderNotes();
+  const canRun = Boolean(state.bitmap);
+  $('#runall').disabled = !canRun;
+  $('#clear').disabled = state.results.size === 0;
+}
+
+function renderModels() {
+  const host = $('#models');
+  host.innerHTML = '';
+  let models = modelsFor(state.job);
+  if (state.bestFilter !== 'all')
+    models = models.filter((m) => m.bestFor.includes(state.bestFilter));
+  if (state.bestSort) models = models.toSorted((a, b) => a.bestFor[0].localeCompare(b.bestFor[0]));
+  for (const m of models) {
+    const card = el('div', 'model');
+    const row = el('div', 'row');
+    row.appendChild(el('span', 'name', m.name));
+    const tags = el('span', 'facts');
+    tags.appendChild(el('span', 'tag' + (m.licenceTag === 'nc' ? ' nc' : ''), m.licence));
+    tags.appendChild(el('span', 'tag', m.sizeLabel));
+    tags.appendChild(el('span', 'tag', m.runtime));
+    row.appendChild(tags);
+    card.appendChild(row);
+    const need = el('div', 'need ' + m.needs, NEEDS_LABEL[m.needs] || m.needs);
+    card.appendChild(need);
+    const best = el('div', 'best', `best for: ${m.bestFor.join(', ')} — ${m.bestReason}`);
+    card.appendChild(best);
+    if (m.licenceUrl) {
+      const lic = el('a', 'liclink', 'licence text');
+      lic.href = m.licenceUrl;
+      lic.target = '_blank';
+      lic.rel = 'noopener noreferrer';
+      card.appendChild(lic);
+    }
+    if (m.price) card.appendChild(el('div', 'muted', `price: ${m.price}`));
+    if (m.permission) {
+      const box = el('div', 'perm');
+      box.appendChild(
+        el('div', 'muted', `permission request, ready to send to ${m.permission.to}:`),
+      );
+      box.appendChild(el('div', 'permtext', m.permission.text));
+      card.appendChild(box);
+    }
+    if (m.note) card.appendChild(el('div', 'muted', m.note));
+    const st = el('div', 'state', m.runnable === false ? 'not runnable here' : 'idle');
+    if (m.runnable === false) st.style.color = 'var(--warn)';
+    card.appendChild(st);
+    if (m.runnable === false && m.why) card.appendChild(el('div', 'err', m.why));
+    const bar = el('div', 'bar');
+    const fill = el('i');
+    bar.appendChild(fill);
+    card.appendChild(bar);
+    const btn = el('button', 'run', 'Run');
+    btn.disabled = m.runnable === false || !state.bitmap || state.running.has(m.id);
+    btn.onclick = () => runModel(m);
+    card.appendChild(btn);
+    card.dataset.model = m.id;
+    host.appendChild(card);
+    const existing = state.results.get(m.id);
+    if (existing) {
+      st.textContent = existing.error ? 'failed' : `done in ${existing.ms} ms`;
+      st.style.color = existing.error ? 'var(--bad)' : 'var(--ok)';
+      if (existing.error) {
+        const e = el('div', 'err', existing.error);
+        card.appendChild(e);
+      }
+      fill.style.width = '100%';
+    }
+  }
+}
+
+function modelCard(id) {
+  return document.querySelector(`.model[data-model="${id}"]`);
+}
+
+function setModelState(m, text, colour) {
+  const card = modelCard(m.id);
+  if (!card) return;
+  const st = card.querySelector('.state');
+  if (st) {
+    st.textContent = text;
+    st.style.color = colour || '';
+  }
+}
+
+function setProgress(m, frac) {
+  const card = modelCard(m.id);
+  if (!card) return;
+  const fill = card.querySelector('.bar i');
+  if (fill) fill.style.width = `${Math.max(0, Math.min(100, frac * 100)).toFixed(0)}%`;
+}
+
+/* ---------- runners ---------- */
+async function runModel(model, _opts = {}) {
+  if (!state.bitmap) {
+    log('warn', 'choose a photo first');
+    return;
+  }
+  if (state.running.has(model.id)) return;
+  if (model.runnable === false) {
+    log('warn', `${model.name}: not runnable here — ${model.why}`);
+    return;
+  }
+  state.running.add(model.id);
+  refreshMascot();
+  const card = modelCard(model.id);
+  const btn = card && card.querySelector('button.run');
+  if (btn) btn.disabled = true;
+  setModelState(model, 'starting', 'var(--accent)');
+  log('info', `${model.name}: start (${model.sizeLabel}, ${model.runtime})`);
+  const t0 = performance.now();
+  const onProgress = (p) => {
+    if (p.phase === 'download') {
+      const frac = p.total ? p.loaded / p.total : 0;
+      setProgress(model, frac);
+      setModelState(
+        model,
+        `downloading ${fmtBytes(p.loaded)}${p.total ? ' / ' + fmtBytes(p.total) : ''}`,
+        'var(--accent)',
+      );
+    } else if (p.phase === 'cached') {
+      setProgress(model, 0.3);
+      setModelState(model, `cached ${fmtBytes(p.loaded)}, loading`, 'var(--accent)');
+    } else if (p.phase === 'load') {
+      setProgress(model, 0.5);
+      setModelState(model, 'loading model file', 'var(--accent)');
+    }
+  };
+  try {
+    let res;
+    if (model.job === 'bg' || model.job === 'matting') {
+      res = await runSeg(model, state.bitmap, { bg: 'checker' }, onProgress);
+    } else if (model.job === 'upscale') {
+      res = await runUpscale(model, state.bitmap, onProgress);
+    } else if (model.job === 'face') {
+      const det =
+        model.kind === 'mediapipe-face'
+          ? await runMediaPipeFace(model, state.bitmap)
+          : await runYunet(model, state.bitmap, onProgress);
+      if (!det.dets.length) throw new Error('no face found');
+      const crop = passportCrop(state.bitmap, det.dets[0], state.preset);
+      res = { display: crop.canvas, meta: { ...crop.meta, found: det.dets.length, ...det.meta } };
+    } else if (model.job === 'colour') {
+      res = await runColour(model, state.bitmap, onProgress);
+    } else if (model.job === 'cleanup') {
+      if (!state.mask) throw new Error('paint a mask on the photo first');
+      res = await runInpaint(model, state.bitmap, state.mask, onProgress);
+    } else if (model.job === 'vector') {
+      res = await runVector(model, state.bitmap);
+    } else if (model.job === 'ocr') {
+      res = await runOcr(model, state.bitmap, onProgress);
+    } else {
+      throw new Error(`no runner for job ${model.job}`);
+    }
+    const ms = Math.round(performance.now() - t0);
+    state.results.set(model.id, { ...res, ms, model });
+    setProgress(model, 1);
+    setModelState(model, `done in ${ms} ms`, 'var(--ok)');
+    log(
+      'ok',
+      `${model.name}: done in ${ms} ms${
+        res.meta
+          ? ' — ' +
+            Object.entries(res.meta)
+              .map(([k, v]) => `${k}=${v}`)
+              .join(' ')
+          : ''
+      }`,
+    );
+  } catch (err) {
+    const msg = String(err && err.message ? err.message : err);
+    const ms = Math.round(performance.now() - t0);
+    state.results.set(model.id, { error: msg, ms, model });
+    setModelState(model, 'failed', 'var(--bad)');
+    const card2 = modelCard(model.id);
+    if (card2 && !card2.querySelector('.err')) card2.appendChild(el('div', 'err', msg));
+    log('err', `${model.name}: failed after ${ms} ms — ${msg}`);
+  } finally {
+    state.running.delete(model.id);
+    const c = modelCard(model.id);
+    const b = c && c.querySelector('button.run');
+    if (b) b.disabled = false;
+    renderResults();
+    renderDetail();
+    refreshMascot();
+    $('#clear').disabled = state.results.size === 0;
+  }
+}
+
+async function runAll() {
+  const models = modelsFor(state.job).filter((m) => m.runnable !== false);
+  log('info', `run all: ${models.length} runnable models in ${state.job}`);
+  for (const m of models) {
+    if (!state.bitmap) break;
+    await runModel(m);
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  log('info', 'run all finished');
+}
+
+/* ---------- results ---------- */
+function renderResults() {
+  const host = $('#results');
+  host.innerHTML = '';
+  const entries = [...state.results.entries()];
+  if (!entries.length) {
+    host.appendChild(el('p', 'muted', 'No results yet for this tab.'));
+    return;
+  }
+  for (const [, r] of entries) {
+    const tile = el('div', 'tile');
+    const head = el('div', 'thead');
+    head.appendChild(el('span', null, r.model.name));
+    head.appendChild(el('span', 'ms', r.error ? 'failed' : `${r.ms} ms`));
+    tile.appendChild(head);
+    const body = el('div', 'body checker');
+    if (r.error) {
+      body.appendChild(el('div', 'err', r.error));
+    } else if (r.display) {
+      const cv = r.display;
+      const shown = document.createElement('canvas');
+      const maxW = 560;
+      const k = Math.min(1, maxW / cv.width);
+      shown.width = Math.round(cv.width * k);
+      shown.height = Math.round(cv.height * k);
+      const sctx = shown.getContext('2d');
+      sctx.imageSmoothingQuality = 'high';
+      sctx.drawImage(cv, 0, 0, shown.width, shown.height);
+      body.appendChild(shown);
+      tile.onclick = (ev) => {
+        const rect = shown.getBoundingClientRect();
+        const fx = (ev.clientX - rect.left) / rect.width;
+        const fy = (ev.clientY - rect.top) / rect.height;
+        state.crop.x = Math.max(0, Math.min(1, fx));
+        state.crop.y = Math.max(0, Math.min(1, fy));
+        state.crop.touched = true;
+        renderDetail();
+      };
+    }
+    if (r.text) {
+      const t = el('div', 'muted');
+      t.style.font = '11px ui-monospace, monospace';
+      t.style.padding = '.3rem .5rem';
+      t.style.maxHeight = '84px';
+      t.style.overflow = 'hidden';
+      t.textContent = r.text.slice(0, 240);
+      body.appendChild(t);
+    }
+    tile.appendChild(body);
+    host.appendChild(tile);
+  }
+}
+
+/* ---------- 100% detail strip ---------- */
+function sourceFor(r) {
+  return r.display;
+}
+
+function drawCrop(canvas, src, cx, cy, size) {
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#0a0c10';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const half = size / 2;
+  const sx = Math.max(0, Math.min(src.width - size, cx - half));
+  const sy = Math.max(0, Math.min(src.height - size, cy - half));
+  ctx.drawImage(src, sx, sy, size, size, 0, 0, canvas.width, canvas.height);
+}
+
+function renderDetail() {
+  const strip = $('#strip');
+  strip.innerHTML = '';
+  const entries = [...state.results.values()].filter((r) => r.display);
+  if (!entries.length) {
+    strip.appendChild(el('p', 'muted', 'Run a model to compare detail at 100%.'));
+    return;
+  }
+  if (!state.crop.touched) {
+    const face = [...state.results.values()].find((r) => r.model.job === 'face');
+    if (face) {
+      state.crop.x = 0.5;
+      state.crop.y = 0.3;
+    }
+  }
+  for (const r of entries) {
+    const src = sourceFor(r);
+    const fig = el('figure', 'crop');
+    fig.style.margin = '0';
+    fig.appendChild(el('figcaption', null, `${r.model.name} · ${r.ms} ms`));
+    const size = Math.min(state.crop.size, Math.min(src.width, src.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.min(240, size);
+    cv.height = Math.min(240, size);
+    drawCrop(cv, src, state.crop.x * src.width, state.crop.y * src.height, size);
+    fig.appendChild(cv);
+    strip.appendChild(fig);
+  }
+}
+
+function setCropPreset(name) {
+  const faceResult = [...state.results.values()].find((r) => r.model.job === 'face');
+  if (name === 'face') {
+    state.crop.y = 0.35;
+    state.crop.x = 0.5;
+  }
+  if (name === 'hair') {
+    state.crop.y = 0.18;
+    state.crop.x = 0.5;
+  }
+  if (name === 'text') {
+    state.crop.y = 0.82;
+    state.crop.x = 0.5;
+  }
+  if (name === 'centre') {
+    state.crop.y = 0.5;
+    state.crop.x = 0.5;
+  }
+  if (name === 'face' && faceResult) {
+    state.crop.y = 0.3;
+  }
+  renderDetail();
+}
+
+/* ---------- notes ---------- */
+function renderNotes() {
+  const host = $('#notes');
+  host.innerHTML = '';
+  const models = modelsFor(state.job);
+  host.appendChild(
+    el(
+      'h2',
+      null,
+      `${JOBS.find((j) => j.id === state.job).label}: every model in the research, and what each one needs`,
+    ),
+  );
+  const table = el('table');
+  const thead = el('thead');
+  const hr = el('tr');
+  for (const h of ['Model', 'Author', 'Licence', 'Size', 'Runtime', 'Needs', 'State here'])
+    hr.appendChild(el('th', null, h));
+  thead.appendChild(hr);
+  table.appendChild(thead);
+  const tb = el('tbody');
+  for (const m of models) {
+    const tr = el('tr');
+    tr.appendChild(el('td', null, m.name));
+    tr.appendChild(el('td', null, m.author));
+    const ltd = el('td');
+    if (m.licenceUrl) {
+      const a = el('a', null, m.licence);
+      a.href = m.licenceUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      ltd.appendChild(a);
+    } else ltd.textContent = m.licence;
+    tr.appendChild(ltd);
+    tr.appendChild(el('td', null, m.sizeLabel));
+    tr.appendChild(el('td', null, m.runtime));
+    tr.appendChild(el('td', null, NEEDS_LABEL[m.needs] || m.needs));
+    const st = m.runnable === false ? `not runnable: ${m.why}` : 'runnable here';
+    const td = el('td', null, st);
+    if (m.runnable === false) td.style.color = 'var(--warn)';
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  }
+  table.appendChild(tb);
+  host.appendChild(table);
+  const credit = el('p', 'muted');
+  credit.style.marginTop = '.6rem';
+  credit.textContent =
+    'Attribution: ' +
+    models
+      .filter((m) => /Apache-2.0|CC BY/.test(m.licence))
+      .map((m) => `${m.name} (${m.author}, ${m.licence})`)
+      .join('; ') +
+    '. Full list in NOTICE.md.';
+  host.appendChild(credit);
+}
+
+/* ---------- cleanup mask ---------- */
+function ensureMask() {
+  if (!state.mask && state.bitmap) {
+    const c = document.createElement('canvas');
+    c.width = state.bitmap.width;
+    c.height = state.bitmap.height;
+    state.mask = c;
+  }
+  return state.mask;
+}
+
+function paintAt(clientX, clientY, canvasEl) {
+  const mask = ensureMask();
+  const rect = canvasEl.getBoundingClientRect();
+  const x = ((clientX - rect.left) / rect.width) * mask.width;
+  const y = ((clientY - rect.top) / rect.height) * mask.height;
+  const ctx = mask.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(12, mask.width * 0.02), 0, Math.PI * 2);
+  ctx.fill();
+  renderMaskPreview();
+}
+
+function renderMaskPreview() {
+  const host = $('#maskeditor');
+  if (!host || !state.mask) return;
+  const cv = host.querySelector('canvas');
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(state.bitmap, 0, 0, cv.width, cv.height);
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(state.mask, 0, 0, cv.width, cv.height);
+  ctx.globalAlpha = 1;
+}
+
+function buildMaskEditor() {
+  const existing = $('#maskeditor');
+  if (existing) existing.remove();
+  if (state.job !== 'cleanup') return;
+  const host = el('div', 'model');
+  host.id = 'maskeditor';
+  host.appendChild(el('div', 'name', 'Mask: paint over what should go'));
+  const cv = document.createElement('canvas');
+  const maxW = 520;
+  cv.width = Math.min(maxW, state.bitmap ? state.bitmap.width : maxW);
+  cv.height = state.bitmap
+    ? Math.round((cv.width / state.bitmap.width) * state.bitmap.height)
+    : 320;
+  cv.style.cursor = 'crosshair';
+  cv.style.maxWidth = '100%';
+  let painting = false;
+  cv.addEventListener('pointerdown', (e) => {
+    painting = true;
+    ensureMask();
+    paintAt(e.clientX, e.clientY, cv);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (painting) paintAt(e.clientX, e.clientY, cv);
+  });
+  window.addEventListener('pointerup', () => {
+    painting = false;
+  });
+  host.appendChild(cv);
+  const reset = el('button', 'small', 'Clear mask');
+  reset.onclick = () => {
+    state.mask = null;
+    ensureMask();
+    renderMaskPreview();
+  };
+  host.appendChild(reset);
+  const anchor = $('#models');
+  anchor.parentNode.insertBefore(host, anchor);
+  if (state.bitmap) renderMaskPreview();
+}
+
+/* ---------- file ---------- */
+async function loadFile(file) {
+  const bmp = await createImageBitmap(file);
+  state.bitmap = bmp;
+  state.results.clear();
+  state.mask = null;
+  $('#fileinfo').textContent = `${file.name} · ${bmp.width}x${bmp.height} · ${fmtBytes(file.size)}`;
+  log('info', `photo loaded: ${file.name} ${bmp.width}x${bmp.height}`);
+  renderPanel();
+  buildMaskEditor();
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  buildTabs();
+  renderPanel();
+  $('#file').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) loadFile(f);
+  });
+  $('#bestfilter').addEventListener('change', (e) => {
+    state.bestFilter = e.target.value;
+    renderModels();
+  });
+  $('#bestsort').onclick = () => {
+    state.bestSort = !state.bestSort;
+    renderModels();
+  };
+  $('#runall').onclick = () => runAll();
+  $('#clear').onclick = () => {
+    state.results.clear();
+    renderResults();
+    renderDetail();
+    renderNotes();
+    refreshMascot();
+  };
+  $('#cropbtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-crop]');
+    if (!b) return;
+    [...$('#cropbtns').children].forEach((x) => x.classList.toggle('active', x === b));
+    setCropPreset(b.dataset.crop);
+  });
+  $('#logclear').onclick = () => {
+    logLines.length = 0;
+    $('#loglines').innerHTML = '';
+  };
+  $('#logcopy').onclick = async () => {
+    const text = logLines.map((l) => l.line).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      log('ok', 'log copied');
+    } catch {
+      log('warn', 'clipboard blocked by the browser');
+    }
+  };
+  const { pickProviders } = await import('./engines/core.js');
+  const p = await pickProviders();
+  $('#backend').textContent =
+    p.backend === 'webgpu'
+      ? 'webgpu adapter found; wasm is the fallback'
+      : 'wasm only in this browser';
+  $('#backend').title = 'Each result reports the backend it actually ran on.';
+  log(
+    'info',
+    `runtime ready: ${p.backend}; onnxruntime-web ${(await import('./engines/core.js')).ORT_VERSION}`,
+  );
+  setMascot('idle');
+  window.__app = {
+    state,
+    runModel,
+    runAll,
+    loadFile,
+    setJob: (id) => {
+      state.job = id;
+      state.results.clear();
+      buildTabs();
+      renderPanel();
+      buildMaskEditor();
+    },
+    runId: (id) => {
+      const m = modelsFor(state.job).find((x) => x.id === id);
+      return runModel(m);
+    },
+    ids: () => modelsFor(state.job).map((m) => m.id),
+    testMask: (fx = 0.5, fy = 0.55, r = 0.06) => {
+      const c = ensureMask();
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(c.width * fx, c.height * fy, c.width * r, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    },
+  };
+  window.__appReady = true;
+}
+
+boot();

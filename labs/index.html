@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>KStudio Labs — local model lab</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand"><span>K Studio</span> <b>LABS</b></div>
+      <h1>Local model lab</h1>
+      <p class="lede">
+        Every model runs in this browser on your own photo. Nothing is uploaded. Model files
+        download on first use and stay cached.
+      </p>
+      <div class="topbar">
+        <label class="upload">Choose photo<input id="file" type="file" accept="image/*" /></label>
+        <span id="fileinfo" class="muted">No photo yet</span>
+        <span id="backend" class="pill">backend: checking</span>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+
+    <main>
+      <section class="panel" id="panel">
+        <div class="panelhead">
+          <div>
+            <h2 id="jobtitle">Job</h2>
+            <p id="jobnote" class="muted"></p>
+          </div>
+          <div class="panelactions">
+            <select id="bestfilter" title="Filter by what a model is best at">
+              <option value="all">best for: everything</option>
+              <option value="portrait">best for: portrait</option>
+              <option value="group">best for: group</option>
+              <option value="real scene">best for: real scene</option>
+              <option value="product">best for: product</option>
+            </select>
+            <button id="bestsort">Sort by best-for</button>
+            <button id="runall" class="primary" disabled>Run every model here</button>
+            <button id="clear" disabled>Clear results</button>
+          </div>
+        </div>
+        <div class="models" id="models"></div>
+        <div class="results" id="results"></div>
+        <div class="detail" id="detail">
+          <div class="detailhead">
+            <h3>Side by side at 100%</h3>
+            <div class="cropbtns" id="cropbtns">
+              <button data-crop="face" class="active">Face</button>
+              <button data-crop="hair">Hair</button>
+              <button data-crop="text">Print text</button>
+              <button data-crop="centre">Centre</button>
+            </div>
+            <span class="muted" id="crophint">Click any result to move the 100% window.</span>
+          </div>
+          <div class="strip" id="strip">
+            <p class="muted">Run a model to compare detail at 100%.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="notes" id="notes"></section>
+    </main>
+
+    <aside class="logpanel" id="logpanel">
+      <div class="loghead">
+        <span class="mascotbox" aria-hidden="true"
+          ><svg id="mascot" viewBox="0 0 24 24" data-state="idle">
+            <circle class="face" cx="12" cy="12" r="9" fill="#c9c2b4" />
+            <circle cx="9" cy="10.5" r="1.2" fill="#20242b" />
+            <circle cx="15" cy="10.5" r="1.2" fill="#20242b" /></svg
+        ></span>
+        <strong>Model log</strong>
+        <span id="logstate" class="muted">idle</span>
+        <span class="spacer"></span>
+        <button id="logcopy" class="small">Copy</button>
+        <button id="logclear" class="small">Clear</button>
+      </div>
+      <ol id="loglines" class="loglines"></ol>
+    </aside>
+
+    <script type="module" src="assets/app.js"></script>
+  </body>
+</html>
