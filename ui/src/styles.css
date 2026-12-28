@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4f2ed;
+  --color-paper-2: #efece4;
+  --color-ink: #171714;
+  --color-ink-soft: #3b382f;
+  --color-line: #ddd8ce;
+  --color-line-soft: #e4dfd3;
+  --color-muted: #6f6a5d;
+  --color-accent: #1468e8;
+  --color-danger: #a12820;
+  --color-ok: #2f6b34;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.checker {
+  background-image:
+    linear-gradient(45deg, #d9d4c8 25%, transparent 25%),
+    linear-gradient(-45deg, #d9d4c8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d9d4c8 75%),
+    linear-gradient(-45deg, transparent 75%, #d9d4c8 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0px;
+}
+
+.pixel {
+  image-rendering: pixelated;
+}

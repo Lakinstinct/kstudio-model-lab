@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "u2netp",
+      "job": "bg_removal",
+      "name": "U2Net-p",
+      "kind": "matte_u2net",
+      "licence": "Apache-2.0",
+      "params": "1.1M",
+      "size_note": "4.6 MB fp32 ONNX",
+      "cpu_note": "320 working size, fastest of the family",
+      "notes": "Smallest u2net. Soft on hair, quick enough to prove the pipeline on a slow laptop.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "u2netp.onnx",
+          "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
+          "size": 4574861,
+          "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8"
+        }
+      ]
+    },
+    {
+      "id": "u2net",
+      "job": "bg_removal",
+      "name": "U2Net human",
+      "kind": "matte_u2net",
+      "licence": "Apache-2.0",
+      "params": "44.4M",
+      "size_note": "176 MB fp32 ONNX",
+      "cpu_note": "320 working size",
+      "notes": "The old rembg default. Turns a waving hand into a grey patch; kept as the fallback.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "u2net.onnx",
+          "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx",
+          "size": 175997641,
+          "sha256": "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491"
+        }
+      ]
+    },
+    {
+      "id": "isnet",
+      "job": "bg_removal",
+      "name": "ISNet general",
+      "kind": "matte_u2net",
+      "licence": "Apache-2.0",
+      "params": "44.4M",
+      "size_note": "179 MB fp32 ONNX",
+      "cpu_note": "1024 working size, heaviest of the u2net family",
+      "notes": "General-use ISNet from rembg. Cleaner edges than u2net on people.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "isnet.onnx",
+          "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
+          "size": 178648008,
+          "sha256": "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a"
+        }
+      ]
+    },
+    {
+      "id": "silueta",
+      "job": "bg_removal",
+      "name": "Silueta",
+      "kind": "matte_u2net",
+      "licence": "Apache-2.0",
+      "params": "43.8M",
+      "size_note": "44 MB fp32 ONNX",
+      "cpu_note": "320 working size",
+      "notes": "Trimmed u2net from rembg: 44 MB instead of 176 for most of the quality.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "silueta.onnx",
+          "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx",
+          "size": 44173029,
+          "sha256": "75da6c8d2f8096ec743d071951be73b4a8bc7b3e51d9a6625d63644f90ffeedb"
+        }
+      ]
+    },
+    {
+      "id": "modnet",
+      "job": "bg_removal",
+      "name": "MODNet",
+      "kind": "matte_modnet",
+      "licence": "Apache-2.0",
+      "params": "6.9M",
+      "size_note": "26 MB fp32 ONNX",
+      "cpu_note": "512 working size",
+      "notes": "Portrait matting model, keeps loose hair. The browser lab default.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "modnet.onnx",
+          "url": "https://huggingface.co/Xenova/modnet/resolve/main/onnx/model.onnx",
+          "size": 25888640,
+          "sha256": "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9"
+        }
+      ]
+    },
+    {
+      "id": "birefnet_lite",
+      "job": "bg_removal",
+      "name": "BiRefNet lite",
+      "kind": "matte_birefnet",
+      "licence": "MIT",
+      "params": "44.4M",
+      "size_note": "224 MB fp32 ONNX",
+      "cpu_note": "1024 working size, tight on 8 GB",
+      "notes": "Best edge quality of the open removers at this size. 1024 input is what makes it slow.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "birefnet_lite.onnx",
+          "url": "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx",
+          "size": 224005088,
+          "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333"
+        }
+      ]
+    },
+    {
+      "id": "modnet_alpha",
+      "job": "matting",
+      "name": "MODNet alpha",
+      "kind": "matte_modnet",
+      "licence": "Apache-2.0",
+      "params": "6.9M",
+      "size_note": "26 MB, shares the background-removal download",
+      "cpu_note": "512 working size",
+      "notes": "Same weights as the background tab, judged on the alpha instead of the flat cutout.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "modnet.onnx",
+          "url": "https://huggingface.co/Xenova/modnet/resolve/main/onnx/model.onnx",
+          "size": 25888640,
+          "sha256": "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9"
+        }
+      ]
+    },
+    {
+      "id": "birefnet_lite_alpha",
+      "job": "matting",
+      "name": "BiRefNet lite alpha",
+      "kind": "matte_birefnet",
+      "licence": "MIT",
+      "params": "44.4M",
+      "size_note": "224 MB, shares the download",
+      "cpu_note": "1024 working size",
+      "notes": "The BG Removal Plus bar: judged on hair strands, not on the cutout.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "birefnet_lite.onnx",
+          "url": "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx",
+          "size": 224005088,
+          "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333"
+        }
+      ]
+    },
+    {
+      "id": "realesrgan_x4plus",
+      "job": "upscale",
+      "name": "Real-ESRGAN x4plus",
+      "kind": "upscale_esrgan",
+      "licence": "BSD-3-Clause",
+      "params": "16.7M",
+      "size_note": "67 MB fp32 ONNX",
+      "cpu_note": "tiled: 128 px tiles, 16 px overlap",
+      "notes": "Ships clean: BSD-3 on code and weights. Its degradation model includes JPEG, which is what phone photos are.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "realesrgan_x4plus.onnx",
+          "url": "https://huggingface.co/imgdesignart/realesrgan-x4-onnx/resolve/main/onnx/model.onnx",
+          "size": 67051787,
+          "sha256": "fa18ce70de3a55f3149d0cc898d335d2d69fca29edc0692cb362c856b2942c3f"
+        }
+      ]
+    },
+    {
+      "id": "yunet",
+      "job": "face_crop",
+      "name": "YuNet + passport crop",
+      "kind": "face_yunet",
+      "licence": "MIT",
+      "params": "0.1M",
+      "size_note": "232 KB ONNX",
+      "cpu_note": "milliseconds at 1280",
+      "notes": "Five landmarks give the eye line, so the crop follows the passport rule instead of the bounding box.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "yunet.onnx",
+          "url": "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+          "size": 232589,
+          "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+        }
+      ]
+    },
+    {
+      "id": "color_classic",
+      "job": "color",
+      "name": "Grey-world + stretch",
+      "kind": "color_classic",
+      "licence": "n/a (no model)",
+      "params": "0",
+      "size_note": "no download",
+      "cpu_note": "milliseconds",
+      "notes": "Deterministic baseline. No model, no download, nothing to licence.",
+      "test_only": false,
+      "files": []
+    },
+    {
+      "id": "lama",
+      "job": "cleanup",
+      "name": "LaMa",
+      "kind": "inpaint_lama",
+      "licence": "Apache-2.0",
+      "params": "~51M",
+      "size_note": "208 MB fp32 ONNX",
+      "cpu_note": "heavy on 2 cores at 1024",
+      "notes": "Best open model for large removals: whole objects, not just blemishes.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "lama.onnx",
+          "url": "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx",
+          "size": 208044816,
+          "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6"
+        }
+      ]
+    },
+    {
+      "id": "migan",
+      "job": "cleanup",
+      "name": "MI-GAN",
+      "kind": "inpaint_migan",
+      "licence": "MIT",
+      "params": "~6M",
+      "size_note": "28 MB ONNX",
+      "cpu_note": "512 fixed, built for phones",
+      "notes": "Small defects only. Faster and lighter than LaMa, worse on big holes.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "migan.onnx",
+          "url": "https://huggingface.co/anyisalin/migan-onnx/resolve/main/onnx/model.onnx",
+          "size": 28079181,
+          "sha256": "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b"
+        }
+      ]
+    },
+    {
+      "id": "vtracer",
+      "job": "vectorize",
+      "name": "VTracer",
+      "kind": "vector_vtracer",
+      "licence": "MIT",
+      "params": "0",
+      "size_note": "no download, compiled in",
+      "cpu_note": "sub-second for a photo",
+      "notes": "Colour layer tracing to SVG. Rust native, so it runs with nothing downloaded.",
+      "test_only": false,
+      "files": []
+    },
+    {
+      "id": "ppocr_v4",
+      "job": "ocr",
+      "name": "PP-OCRv4 (det + rec)",
+      "kind": "ocr_ppocr",
+      "licence": "Apache-2.0",
+      "params": "",
+      "size_note": "4.7 MB detector + 10.9 MB recogniser + 26 KB dictionary",
+      "cpu_note": "about 1-2 s per A4 page on 2 cores",
+      "notes": "The ONNX pair RapidOCR ships. Chinese+English dictionary, which covers invoice text.",
+      "test_only": false,
+      "files": [
+        {
+          "name": "ppocr_det.onnx",
+          "url": "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx",
+          "size": 4745517,
+          "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9"
+        },
+        {
+          "name": "ppocr_rec.onnx",
+          "url": "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_rec_infer.onnx",
+          "size": 10857958,
+          "sha256": "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b"
+        },
+        {
+          "name": "ppocr_keys_v1.txt",
+          "url": "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/ppocr_keys_v1.txt",
+          "size": 26250,
+          "sha256": "a1c84d9bdb9ab29043c58896224d32941783eb821629618416dcb08f12886492"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+[package]
+name = "kscore"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
+chrono = "0.4"
+vtracer = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
+# Linux test builds load ONNX Runtime at runtime: the prebuilt static archive
+# from Pyke's CDN needs glibc 2.38 and this box is on 2.35.
+[target.'cfg(target_os = "linux")'.dependencies]
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"] }
+
+# Windows builds link the runtime statically; copy-dylibs keeps the DLL beside
+# the exe so the installer has nothing to fetch at run time.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "copy-dylibs", "api-31"] }

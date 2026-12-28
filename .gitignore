@@ -1,0 +1,12 @@
+target/
+core/target/
+src-tauri/target/
+node_modules/
+ui/dist/
+ui/node_modules/
+models/*.onnx
+models/*.part
+models/*.txt
+!models/manifest.json
+*.log
+out/
