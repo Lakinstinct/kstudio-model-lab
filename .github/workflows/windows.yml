@@ -53,7 +53,12 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "src-tauri/target/release/KStudio Model Lab.exe" "dist/KStudio-Model-Lab-portable.exe"
+          Get-ChildItem "src-tauri\target\release" -Filter *.exe | Format-Table Name, Length
+          $exe = Get-ChildItem "src-tauri\target\release" -Filter *.exe |
+            Where-Object { $_.Name -notmatch '^(build|deps)' } |
+            Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $exe) { throw "no exe produced in src-tauri/target/release" }
+          Copy-Item $exe.FullName "dist/KStudio-Model-Lab-portable.exe"
           Get-FileHash dist/KStudio-Model-Lab-portable.exe -Algorithm SHA256 | Format-List
 
       - name: Headless self-test on a real photo
