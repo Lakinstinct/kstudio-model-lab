@@ -160,16 +160,13 @@ async fn ensure_models(app: tauri::AppHandle, ids: Vec<String>) -> Result<(), St
                 continue;
             }
             let handle = app.clone();
-            let dl = Downloader {
-                dir: dir.clone(),
-                log: &log,
-                on_progress: &move |p: kscore::download::Progress| {
-                    let _ = handle.emit(
-                        "download://progress",
-                        serde_json::json!({"file": p.file, "done": p.done, "total": p.total}),
-                    );
-                },
+            let cb = move |p: kscore::download::Progress| {
+                let _ = handle.emit(
+                    "download://progress",
+                    serde_json::json!({"file": p.file, "done": p.done, "total": p.total}),
+                );
             };
+            let dl = Downloader { dir: dir.clone(), log: &log, on_progress: &cb };
             dl.ensure(entry)?;
         }
         Ok(())
@@ -190,14 +187,11 @@ async fn run(
     let models_dir = st.models_dir.clone();
     let out_dir = st.out_dir.clone();
     let log = st.log.clone();
-    let threads = st.threads;
     let handle = app.clone();
 
     tokio::task::spawn_blocking(move || {
-        let engine = match Engine::new(threads) {
-            Ok(e) => e,
-            Err(e) => return Err(e),
-        };
+        let st = handle.state::<AppState>();
+        let engine = &st.engine;
         let mut out = Vec::new();
         for id in models {
             let Some(entry) = manifest.get(&id) else {
@@ -213,7 +207,7 @@ async fn run(
                 entry.id
             );
             let ctx = Ctx {
-                engine: &engine,
+                engine,
                 log: &log,
                 models_dir: &models_dir,
                 out_dir: &out_dir,
