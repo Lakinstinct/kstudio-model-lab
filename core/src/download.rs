@@ -93,6 +93,10 @@ impl<'a> Downloader<'a> {
     }
 
     fn fetch(&self, entry: &ModelEntry, f: &crate::manifest::FileSpec) -> Result<(), String> {
+        if f.sha256.trim().is_empty() {
+            self.log.error("download.refused", "DWN-306", json!({"model": entry.id, "file": f.name, "detail": "no sha256 recorded in the manifest"}));
+            return Err(format!("E-DWN-306 {}: no sha256 recorded in the manifest, so it is not downloaded", f.name));
+        }
         let dest = self.path_for(&f.name);
         let part = dest.with_extension("part");
         let _ = std::fs::remove_file(&part);

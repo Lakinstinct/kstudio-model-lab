@@ -28,6 +28,9 @@ jobs:
         with:
           workspaces: "src-tauri -> target"
 
+      - name: Licence and NOTICE gate
+        run: python tools/check_licences.py
+
       - name: Install frontend dependencies
         run: npm ci --prefix ui
 

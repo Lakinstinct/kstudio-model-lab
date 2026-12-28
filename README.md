@@ -35,6 +35,16 @@ Models are **not** bundled. On first use each file is downloaded from the URL in
 SHA-256 matches. A failed download leaves no partial file and each file can be retried
 on its own.
 
+## Licences
+
+Every manifest row carries its licence name, a link to the licence text, a credit line and a
+`needs` field: `open`, `non_commercial`, `gated`, `paid`, `too_heavy` or `runner_pending`.
+The full texts ship in `licences/`, `NOTICE` lists every model with its author, source and
+terms in one place, and `tools/check_licences.py` fails CI when a row has no licence, no link,
+no credit or no NOTICE line. The model detail panel renders the credit and licence, so an
+attribution-required model shows it where the result is seen. Permission drafts for BEN2 and
+Surya are in `licences/PERMISSIONS-PENDING.md`.
+
 ## Logs
 
 Monarch-style: one JSON object per line, timestamped, always with an error code, written

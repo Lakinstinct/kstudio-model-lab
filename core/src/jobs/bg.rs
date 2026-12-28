@@ -18,21 +18,21 @@ const IMAGENET_STD: [f32; 3] = [0.229, 0.224, 0.225];
 
 /// u2net, u2netp, isnet-general-use, silueta: one image in, one 1x1xHxW mask out.
 pub fn run_u2net(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunData, String> {
-    let size: u32 = match entry.id.as_str() {
+    let size: u32 = entry.input_size.unwrap_or(match entry.id.as_str() {
         "isnet" => 1024,
         _ => 320,
-    };
+    });
     run_simple_matte(entry, input, ctx, size, false, true)
 }
 
 /// MODNet: 512 shortest edge, 0.5/0.5 normalisation, matte already in 0..1.
 pub fn run_modnet(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunData, String> {
-    run_simple_matte(entry, input, ctx, 512, false, false)
+    run_simple_matte(entry, input, ctx, entry.input_size.unwrap_or(512), false, false)
 }
 
 /// BiRefNet: 1024 square, ImageNet normalisation, logits out.
 pub fn run_birefnet(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunData, String> {
-    run_simple_matte(entry, input, ctx, 1024, true, false)
+    run_simple_matte(entry, input, ctx, entry.input_size.unwrap_or(1024), true, false)
 }
 
 fn run_simple_matte(

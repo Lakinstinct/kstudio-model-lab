@@ -1,0 +1,43 @@
+# NOTICE
+
+Every model in `models/manifest.json`, with its author, its source and its terms.
+This file is generated from the manifest and checked in CI: a model without a row here fails the build.
+
+| Model | Author / credit | Licence | Terms | Needs | Licence text |
+| --- | --- | --- | --- | --- | --- |
+| U2Net-p (`u2netp`) | U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis) | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| U2Net human (`u2net`) | U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis) | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| ISNet general (`isnet`) | IS-Net, Jin et al.; ONNX build distributed by rembg (danielgatis) | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| Silueta (`silueta`) | Silueta, a trimmed U-2-Net distributed by rembg (danielgatis) | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| MODNet (`modnet`) | MODNet, Zhanghan Ke et al.; ONNX build by Xenova | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| BiRefNet lite (`birefnet_lite`) | BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community | MIT | free and open, runs offline now | open | licences/MIT.txt |
+| MODNet alpha (`modnet_alpha`) | MODNet, Zhanghan Ke et al.; ONNX build by Xenova | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| BiRefNet lite alpha (`birefnet_lite_alpha`) | BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community | MIT | free and open, runs offline now | open | licences/MIT.txt |
+| Real-ESRGAN x4plus (`realesrgan_x4plus`) | Real-ESRGAN, Xintao Wang et al.; ONNX conversion by imgdesignart | BSD-3-Clause | free and open, runs offline now | open | licences/BSD-3-Clause.txt |
+| YuNet + passport crop (`yunet`) | YuNet, Shiqi Yu; model distributed by OpenCV Zoo | MIT | free and open, runs offline now | open | licences/MIT.txt |
+| Grey-world + stretch (`color_classic`) | Grey-world and percentile stretch, written for this repo; no third-party model | n/a (no model) | free and open, runs offline now | open |  |
+| LaMa (`lama`) | LaMa, Samsung AI Center Moscow (advimman); ONNX build by Carve | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| MI-GAN (`migan`) | MI-GAN, Picsart AI Research; ONNX build by anyisalin | MIT | free and open, runs offline now | open | licences/MIT.txt |
+| VTracer (`vtracer`) | VTracer, VisionCortex | MIT | free and open, runs offline now | open | licences/MIT.txt |
+| PP-OCRv4 (det + rec) (`ppocr_v4`) | PP-OCRv4, PaddlePaddle; ONNX distribution by RapidOCR (SWHL) | Apache-2.0 | free and open, runs offline now | open | licences/Apache-2.0.txt |
+| RMBG-1.4 (`rmbg14`) | RMBG-1.4, BRIA AI | BRIA RMBG-1.4 (non-commercial) | usable for his own testing, never in anything that ships | non_commercial | licences/BRIA-RMBG.txt |
+| RMBG-2.0 (`rmbg20`) | RMBG-2.0, BRIA AI | CC BY-NC 4.0 (non-commercial) | usable for his own testing, never in anything that ships | non_commercial | licences/CC-BY-NC-4.0.txt |
+| BiRefNet (full) (`birefnet_full`) | BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community | MIT | measured: needs about 9 GB of RAM at 1024, this machine has 8 GB | too_heavy | licences/MIT.txt |
+| 4x-UltraSharp (`ultrasharp`) | 4x-UltraSharp, Kim2091 | CC BY-NC-SA 4.0 (non-commercial) | test-only; the licence forbids commercial use and forces share-alike on anything distributed | non_commercial | licences/CC-BY-NC-SA-4.0.txt |
+| BEN2 (`ben2`) | BEN2, PramaLLC | MIT on the card, commercial terms sold separately | permission in writing from PramaLLC that the MIT card covers commercial use | gated | licences/MIT.txt |
+| Florence-2 base-ft (`florence2`) | Florence-2, Microsoft; ONNX build by onnx-community | MIT | the ONNX pair is here but the encoder-decoder runner is not written yet | runner_pending | licences/MIT.txt |
+| Surya OCR 2.5 (`surya`) | Surya, Datalab | Code Apache-2.0, weights OpenRAIL-M (free under $5M revenue) | OpenRAIL-M: free under $5M revenue, above that needs a licence from Datalab | gated | licences/OpenRAIL-M.txt |
+| remove.bg (API, now Leonardo) (`removebg_api`) | remove.bg (Canva / Leonardo) | commercial API | API key he owns, price per image not verified here, check remove.bg/pricing | paid | https://www.remove.bg/api |
+| Photoroom (API) (`photoroom_api`) | Photoroom | commercial API | API key he owns, price per image not verified here, check photoroom.com/api/pricing | paid | https://www.remove.bg/api |
+
+## Attribution shown in the app
+
+The model detail panel renders the credit line and the licence for the selected model, so an
+Apache-2.0, MIT, BSD-3 or CC BY model always carries its attribution where the result is seen,
+not only in this file.
+
+## Permissions rather than licences
+
+BEN2 and Surya are recorded as gated: we are relying on a permission, not on a licence we already hold.
+The draft request text for each is in `licences/PERMISSIONS-PENDING.md`, and when a permission is granted
+it is added here with who granted it and the date, with the permission text kept beside the licence texts.

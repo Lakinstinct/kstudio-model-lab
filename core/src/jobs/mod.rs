@@ -99,7 +99,13 @@ pub struct Outcome {
 pub fn run(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Outcome {
     let started = Instant::now();
     let before = crate::sys::sample();
-    let result = match entry.kind.as_str() {
+    let result = if entry.kind.is_empty() {
+        Err(format!(
+            "E-MDL-111 no runner for this model: {}",
+            if entry.needs_note.is_empty() { entry.notes.clone() } else { entry.needs_note.clone() }
+        ))
+    } else {
+        match entry.kind.as_str() {
         "matte_u2net" => bg::run_u2net(entry, input, ctx),
         "matte_modnet" => bg::run_modnet(entry, input, ctx),
         "matte_birefnet" => bg::run_birefnet(entry, input, ctx),
@@ -111,6 +117,7 @@ pub fn run(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Outcome {
         "vector_vtracer" => vector::run_vtracer(entry, input, ctx),
         "ocr_ppocr" => ocr::run_ppocr(entry, input, ctx),
         other => Err(format!("E-MDL-107 unknown runner '{other}'")),
+        }
     };
     let total_ms = started.elapsed().as_millis() as u64;
     let after = crate::sys::sample();

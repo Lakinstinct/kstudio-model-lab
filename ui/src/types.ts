@@ -25,6 +25,14 @@ export interface ModelEntry {
   size_note: string;
   cpu_note: string;
   notes: string;
+  needs: string;
+  needs_note: string;
+  price: string;
+  permission: string;
+  input_size: number | null;
+  licence_url: string;
+  licence_file: string;
+  credit: string;
   test_only: boolean;
   files: FileSpec[];
 }
@@ -96,6 +104,15 @@ export const JOB_TITLES: Record<JobId, string> = {
   cleanup: "Cleanup",
   vectorize: "Vectorize",
   ocr: "OCR",
+};
+
+export const NEEDS_LABEL: Record<string, string> = {
+  open: "open",
+  non_commercial: "test only",
+  gated: "needs permission",
+  paid: "paid / cloud",
+  too_heavy: "needs more RAM",
+  runner_pending: "runner pending",
 };
 
 export const JOB_ORDER: JobId[] = [

@@ -72,6 +72,18 @@ pub struct ModelEntry {
     pub size_note: String,
     pub cpu_note: String,
     pub notes: String,
+    /// open | non_commercial | gated | paid | too_heavy | runner_pending
+    #[serde(default)]
+    pub needs: String,
+    #[serde(default)]
+    pub needs_note: String,
+    #[serde(default)]
+    pub price: String,
+    #[serde(default)]
+    pub permission: String,
+    /// Working size override for the matte runners (RMBG runs at 1024).
+    #[serde(default)]
+    pub input_size: Option<u32>,
     #[serde(default)]
     pub test_only: bool,
     #[serde(default)]

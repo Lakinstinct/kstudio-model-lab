@@ -19,7 +19,15 @@
           "size": 4574861,
           "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis)"
     },
     {
       "id": "u2net",
@@ -39,7 +47,15 @@
           "size": 175997641,
           "sha256": "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "U-2-Net, Xuebin Qin et al.; ONNX build distributed by rembg (danielgatis)"
     },
     {
       "id": "isnet",
@@ -59,7 +75,15 @@
           "size": 178648008,
           "sha256": "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "IS-Net, Jin et al.; ONNX build distributed by rembg (danielgatis)"
     },
     {
       "id": "silueta",
@@ -79,7 +103,15 @@
           "size": 44173029,
           "sha256": "75da6c8d2f8096ec743d071951be73b4a8bc7b3e51d9a6625d63644f90ffeedb"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "Silueta, a trimmed U-2-Net distributed by rembg (danielgatis)"
     },
     {
       "id": "modnet",
@@ -99,7 +131,15 @@
           "size": 25888640,
           "sha256": "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "MODNet, Zhanghan Ke et al.; ONNX build by Xenova"
     },
     {
       "id": "birefnet_lite",
@@ -119,7 +159,15 @@
           "size": 224005088,
           "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community"
     },
     {
       "id": "modnet_alpha",
@@ -139,7 +187,15 @@
           "size": 25888640,
           "sha256": "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "MODNet, Zhanghan Ke et al.; ONNX build by Xenova"
     },
     {
       "id": "birefnet_lite_alpha",
@@ -159,7 +215,15 @@
           "size": 224005088,
           "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community"
     },
     {
       "id": "realesrgan_x4plus",
@@ -179,7 +243,15 @@
           "size": 67051787,
           "sha256": "fa18ce70de3a55f3149d0cc898d335d2d69fca29edc0692cb362c856b2942c3f"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://opensource.org/license/bsd-3-clause",
+      "licence_file": "licences/BSD-3-Clause.txt",
+      "credit": "Real-ESRGAN, Xintao Wang et al.; ONNX conversion by imgdesignart"
     },
     {
       "id": "yunet",
@@ -199,7 +271,15 @@
           "size": 232589,
           "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "YuNet, Shiqi Yu; model distributed by OpenCV Zoo"
     },
     {
       "id": "color_classic",
@@ -212,7 +292,15 @@
       "cpu_note": "milliseconds",
       "notes": "Deterministic baseline. No model, no download, nothing to licence.",
       "test_only": false,
-      "files": []
+      "files": [],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "",
+      "licence_file": "",
+      "credit": "Grey-world and percentile stretch, written for this repo; no third-party model"
     },
     {
       "id": "lama",
@@ -232,7 +320,15 @@
           "size": 208044816,
           "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "LaMa, Samsung AI Center Moscow (advimman); ONNX build by Carve"
     },
     {
       "id": "migan",
@@ -252,7 +348,15 @@
           "size": 28079181,
           "sha256": "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "MI-GAN, Picsart AI Research; ONNX build by anyisalin"
     },
     {
       "id": "vtracer",
@@ -265,7 +369,15 @@
       "cpu_note": "sub-second for a photo",
       "notes": "Colour layer tracing to SVG. Rust native, so it runs with nothing downloaded.",
       "test_only": false,
-      "files": []
+      "files": [],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "VTracer, VisionCortex"
     },
     {
       "id": "ppocr_v4",
@@ -297,7 +409,241 @@
           "size": 26250,
           "sha256": "a1c84d9bdb9ab29043c58896224d32941783eb821629618416dcb08f12886492"
         }
-      ]
+      ],
+      "needs": "open",
+      "needs_note": "free and open, runs offline now",
+      "price": "",
+      "permission": "",
+      "input_size": null,
+      "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "licence_file": "licences/Apache-2.0.txt",
+      "credit": "PP-OCRv4, PaddlePaddle; ONNX distribution by RapidOCR (SWHL)"
+    },
+    {
+      "id": "rmbg14",
+      "job": "bg_removal",
+      "name": "RMBG-1.4",
+      "kind": "matte_u2net",
+      "licence": "BRIA RMBG-1.4 (non-commercial)",
+      "params": "44.1M",
+      "size_note": "44 MB int8 ONNX",
+      "cpu_note": "1024 working size",
+      "input_size": 1024,
+      "notes": "BRIA's own remover. Strong on product shots; non-commercial only, so test-only and never shipped.",
+      "needs": "non_commercial",
+      "needs_note": "usable for his own testing, never in anything that ships",
+      "price": "",
+      "permission": "BRIA commercial licence agreement, https://bria.ai/pricing",
+      "test_only": true,
+      "files": [
+        {
+          "name": "rmbg14_int8.onnx",
+          "url": "https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx",
+          "size": 44403226,
+          "sha256": "a6648479275dfd0ede0f3a8abc20aa5c437b394681b05e5af6d268250aaf40f3"
+        }
+      ],
+      "licence_url": "https://bria.ai/bria-huggingface-model-license-agreement/",
+      "licence_file": "licences/BRIA-RMBG.txt",
+      "credit": "RMBG-1.4, BRIA AI"
+    },
+    {
+      "id": "rmbg20",
+      "job": "bg_removal",
+      "name": "RMBG-2.0",
+      "kind": "matte_birefnet",
+      "licence": "CC BY-NC 4.0 (non-commercial)",
+      "params": "220.7M",
+      "size_note": "366 MB int8 ONNX",
+      "cpu_note": "1024 working size, heavy",
+      "input_size": 1024,
+      "notes": "The paid leader's model, built on BiRefNet. Test-only: the licence forbids commercial use.",
+      "needs": "non_commercial",
+      "needs_note": "usable for his own testing, never in anything that ships",
+      "price": "",
+      "permission": "BRIA commercial licence agreement, https://bria.ai/pricing",
+      "test_only": true,
+      "files": [
+        {
+          "name": "rmbg20_int8.onnx",
+          "url": "https://huggingface.co/briaai/RMBG-2.0/resolve/main/onnx/model_quantized.onnx",
+          "size": 366087549,
+          "sha256": ""
+        }
+      ],
+      "licence_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "licence_file": "licences/CC-BY-NC-4.0.txt",
+      "credit": "RMBG-2.0, BRIA AI"
+    },
+    {
+      "id": "birefnet_full",
+      "job": "bg_removal",
+      "name": "BiRefNet (full)",
+      "kind": "matte_birefnet",
+      "licence": "MIT",
+      "params": "220.7M",
+      "size_note": "490 MB fp16 ONNX",
+      "cpu_note": "1024 working size, about 9 GB peak",
+      "input_size": 1024,
+      "notes": "The full model behind the lite one. MIT, but it needs the 16 GB upgrade to be usable.",
+      "needs": "too_heavy",
+      "needs_note": "measured: needs about 9 GB of RAM at 1024, this machine has 8 GB",
+      "price": "",
+      "permission": "",
+      "test_only": false,
+      "files": [
+        {
+          "name": "birefnet_full_fp16.onnx",
+          "url": "https://huggingface.co/onnx-community/BiRefNet-ONNX/resolve/main/onnx/model_fp16.onnx",
+          "size": 489666272,
+          "sha256": ""
+        }
+      ],
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "BiRefNet, ZhengPeng7 et al.; ONNX build by onnx-community"
+    },
+    {
+      "id": "ultrasharp",
+      "job": "upscale",
+      "name": "4x-UltraSharp",
+      "kind": "upscale_esrgan",
+      "licence": "CC BY-NC-SA 4.0 (non-commercial)",
+      "params": "16.7M",
+      "size_note": "34 MB fp16 ONNX (opset 16)",
+      "cpu_note": "tiled like Real-ESRGAN",
+      "notes": "The one his eyes liked. Test-only here, and it must never go inside a build: NC plus share-alike.",
+      "needs": "non_commercial",
+      "needs_note": "test-only; the licence forbids commercial use and forces share-alike on anything distributed",
+      "price": "",
+      "permission": "the author's permission for commercial use, via https://huggingface.co/Kim2091/UltraSharp",
+      "test_only": true,
+      "files": [
+        {
+          "name": "4x-UltraSharp-fp16-opset16.onnx",
+          "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/ONNX/4x-UltraSharp-fp16-opset16.onnx",
+          "size": 33605809,
+          "sha256": "cfa5e6e9132d4b05f7880c397ed9cfe3e5e9997871248041215fd387a0b4eda1"
+        }
+      ],
+      "licence_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "licence_file": "licences/CC-BY-NC-SA-4.0.txt",
+      "credit": "4x-UltraSharp, Kim2091"
+    },
+    {
+      "id": "ben2",
+      "job": "bg_removal",
+      "name": "BEN2",
+      "kind": "matte_birefnet",
+      "licence": "MIT on the card, commercial terms sold separately",
+      "params": "94.6M",
+      "size_note": "223 MB ONNX",
+      "cpu_note": "1024 working size",
+      "input_size": 1024,
+      "notes": "The engine BG Removal Plus already uses. Card says MIT but the authors sell a commercial model, so confirm before shipping.",
+      "needs": "gated",
+      "needs_note": "permission in writing from PramaLLC that the MIT card covers commercial use",
+      "price": "",
+      "permission": "PramaLLC, https://github.com/PramaLLC/BEN2",
+      "test_only": false,
+      "files": [
+        {
+          "name": "ben2.onnx",
+          "url": "https://huggingface.co/PramaLLC/BEN2/resolve/main/BEN2_Base.onnx",
+          "size": 222932053,
+          "sha256": ""
+        }
+      ],
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "BEN2, PramaLLC"
+    },
+    {
+      "id": "florence2",
+      "job": "ocr",
+      "name": "Florence-2 base-ft",
+      "kind": "",
+      "licence": "MIT",
+      "params": "231.6M",
+      "size_note": "388 MB decoder + encoder ONNX",
+      "cpu_note": "slow on CPU, needs a seq2seq runner",
+      "notes": "Reads an invoice into fields rather than raw lines, which is what bookkeeping wants. MIT.",
+      "needs": "runner_pending",
+      "needs_note": "the ONNX pair is here but the encoder-decoder runner is not written yet",
+      "price": "",
+      "permission": "",
+      "test_only": false,
+      "files": [
+        {
+          "name": "florence2_decoder.onnx",
+          "url": "https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/main/onnx/decoder_model_merged.onnx",
+          "size": 388421753,
+          "sha256": ""
+        }
+      ],
+      "licence_url": "https://opensource.org/license/mit",
+      "licence_file": "licences/MIT.txt",
+      "credit": "Florence-2, Microsoft; ONNX build by onnx-community"
+    },
+    {
+      "id": "surya",
+      "job": "ocr",
+      "name": "Surya OCR 2.5",
+      "kind": "",
+      "licence": "Code Apache-2.0, weights OpenRAIL-M (free under $5M revenue)",
+      "params": "689M",
+      "size_note": "1.31 GB",
+      "cpu_note": "slow on CPU",
+      "notes": "Best layout and reading order; revenue clause in the weights licence.",
+      "needs": "gated",
+      "needs_note": "OpenRAIL-M: free under $5M revenue, above that needs a licence from Datalab",
+      "price": "",
+      "permission": "Datalab, https://github.com/datalab-to/surya",
+      "test_only": false,
+      "files": [],
+      "licence_url": "https://huggingface.co/datalab-to/surya-ocr-2.5",
+      "licence_file": "licences/OpenRAIL-M.txt",
+      "credit": "Surya, Datalab"
+    },
+    {
+      "id": "removebg_api",
+      "job": "bg_removal",
+      "name": "remove.bg (API, now Leonardo)",
+      "kind": "",
+      "licence": "commercial API",
+      "params": "",
+      "size_note": "no local file",
+      "cpu_note": "cloud call, not local",
+      "notes": "The benchmark everyone compares against. Not local: it uploads the photo, so it is listed for reference only and is never called without his word.",
+      "needs": "paid",
+      "needs_note": "API key he owns, price per image not verified here, check remove.bg/pricing",
+      "price": "",
+      "permission": "",
+      "test_only": true,
+      "files": [],
+      "licence_url": "https://www.remove.bg/api",
+      "licence_file": "",
+      "credit": "remove.bg (Canva / Leonardo)"
+    },
+    {
+      "id": "photoroom_api",
+      "job": "bg_removal",
+      "name": "Photoroom (API)",
+      "kind": "",
+      "licence": "commercial API",
+      "params": "",
+      "size_note": "no local file",
+      "cpu_note": "cloud call, not local",
+      "notes": "Strong on product photos. Cloud only, listed for reference, never called without his word.",
+      "needs": "paid",
+      "needs_note": "API key he owns, price per image not verified here, check photoroom.com/api/pricing",
+      "price": "",
+      "permission": "",
+      "test_only": true,
+      "files": [],
+      "licence_url": "https://www.remove.bg/api",
+      "licence_file": "",
+      "credit": "Photoroom"
     }
   ]
 }

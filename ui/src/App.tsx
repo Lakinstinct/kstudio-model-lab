@@ -5,6 +5,7 @@ import LogPanel from "./components/LogPanel";
 import {
   JOB_ORDER,
   JOB_TITLES,
+  NEEDS_LABEL,
   type JobId,
   type LogLine,
   type Manifest,
@@ -325,8 +326,29 @@ function ModelDetail({
         <span className="text-muted">licence {model.licence}</span>
         <span className="text-muted">{model.size_note}</span>
         <span className="text-muted">{model.cpu_note}</span>
+        {model.needs && model.needs !== "open" && (
+          <span
+            className={`rounded border px-1.5 py-0.5 text-[10px] ${
+              model.needs === "non_commercial"
+                ? "border-[#8a5a12]/40 bg-[#8a5a12]/10 text-[#8a5a12]"
+                : model.needs === "too_heavy" || model.needs === "runner_pending"
+                  ? "border-line bg-paper-2 text-muted"
+                  : "border-danger/40 bg-danger/10 text-danger"
+            }`}
+            title={model.needs_note}
+          >
+            {NEEDS_LABEL[model.needs] ?? model.needs}
+          </span>
+        )}
       </div>
       <div className="mt-0.5 text-ink-soft">{model.notes}</div>
+      <div className="mt-0.5 text-[10px] text-muted">
+        {model.credit}
+        {" · "}
+        {model.licence}
+        {model.licence_url ? ` · ${model.licence_url}` : ""}
+        {model.needs_note ? ` · ${model.needs_note}` : ""}
+      </div>
       {result ? (
         <div className="mt-1 font-mono">
           <span className={result.outcome.ok ? "text-ok" : "text-danger"}>
