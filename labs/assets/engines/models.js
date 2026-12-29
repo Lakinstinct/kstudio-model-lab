@@ -34,7 +34,7 @@ export const MODELS = [
     runtime: 'MediaPipe Tasks (WASM)',
     params: 'n/a',
     release: '2023',
-    note: 'Tiny speed baseline. Coarse edges, good for a preview.',
+    note: 'Tiny speed baseline. Coarse edges, good for a preview. On five real terrace photos it kept 0.9 to 6.9 percent of the frame opaque: two pots at best, never the hose, the hard shadow or the sky edge.',
   },
   {
     id: 'modnet-q8',
@@ -50,7 +50,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime (WebGPU/WASM)',
     params: '6.1M',
     release: '2022 (quantised build 2024)',
-    note: 'The browser default in KStudio. Measured here on a 2687x3356 portrait at 256 px: the head is lost entirely. The shipped build runs a different resolution, so this is evidence about this run, not a verdict on the model.',
+    note: 'The browser default in KStudio. Measured here on a 2687x3356 portrait at 256 px: the head is lost entirely. The shipped build runs a different resolution, so this is evidence about this run, not a verdict on the model. On five real terrace photos it kept 0.0 percent of the frame: nothing at all.',
   },
   {
     id: 'modnet-fp32',
@@ -66,7 +66,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '6.1M',
     release: '2022 (fp32 build 2024)',
-    note: 'Same weights unquantised. In the September tests it restored the whole subject where q8 lost it. Not re-measured here yet.',
+    note: 'Same weights unquantised. In the September tests it restored the whole subject where q8 lost it. On five real terrace photos it kept 0.0 to 1.2 percent of the frame, three small fragments at best.',
   },
   {
     id: 'u2net-human',
