@@ -6,14 +6,27 @@ the later run wins.
 
 ## 1. State
 
-- Branch: `labs/updater-proof`. Head at handover: `407d626`.
+- Branch: `labs/updater-proof`. Last code change: `091a5a6`. This file was edited once more after it,
+  in a documentation-only commit, so check `git log -1` for the exact head; the code is identical to
+  `091a5a6` and the head's own runs are green as well.
 - Pull request: **PR 1**, https://github.com/Lakinstinct/kstudio-model-lab/pull/1 — open, not merged.
   `main` has not moved since the work started; nothing has been pushed to `main`.
-- Green, with run ids (all on `407d626` unless noted):
-  - `updater-proof` 52590431659 — throwaway keypair, V1.0 → V1.0.1 flip proven on a real install.
-  - `lumawb-proof` 52590431204 — banner `SELFTEST OK · LumaWB · 21014 ms · 400x300`.
-  - `windows-build` 52590431354 — builds, signs, installs, launches, screenshots, tests, deploys the test URL.
-  - `installer-wizard-shots` 52581604543 (on `33c92ee`) — four wizard pages + installed-window shot.
+- Green on `091a5a6`, the commit these numbers belong to:
+  - `updater-proof` 52616641870 — throwaway keypair, V1.0 installed then updated itself to V1.0.1:
+    `installed version before update: 1.0.0` / `after: 1.0.1`, and the server log shows the app fetching
+    `update.json` and then `KStudio-Labs-1.0.1-setup.exe`.
+  - `windows-build` 52616641638 — builds, signs, installs, launches, screenshots, tests, deploys the test URL.
+- Green on the commits before it (still valid evidence for what they cover):
+  - `lumawb-proof` 52590431204 on `407d626` — banner `SELFTEST OK · LumaWB · 21014 ms · 400x300`.
+  - `installer-wizard-shots` 52581604543 on `33c92ee` — four wizard pages + installed-window shot.
+- Two failures on the way here, both in the test harness rather than the app, both fixed on the branch:
+  - `updater-proof` 52613578771 on `e4cf10f`: the manifest server was started in one step and the app ran in
+    the next, and the runner kills a background process when its step ends. The app logged
+    `update check failed: error sending request for url (http://127.0.0.1:8123/update.json)` and the version
+    stayed 1.0.0. Fixed in `091a5a6`: the server starts inside the step that installs and runs the app, waits
+    for a real answer, and the manifest itself is checked statically in its own step.
+  - The same run's predecessor `3bb35dc` failed earlier at the same place for the same reason, which is why
+    the readiness loop alone was not the fix.
 - Not merged, not deployed to production, nothing in his installer replaced.
 - Deployed where:
   - Test: https://test.kstudiolabs.pages.dev — serves this branch's build (200, version chip `V1.0`), `/mascot` is 404.
