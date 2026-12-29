@@ -140,6 +140,8 @@ jobs:
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save("$PWD\dist\after-update.png")
+          $logfile = Join-Path $env:APPDATA 'dev.kstudio.labs\logs'
+          if (Test-Path $logfile) { Get-ChildItem $logfile -Recurse | ForEach-Object { Get-Content $_.FullName -Tail 40 } | Out-File dist\app-log.txt -Append }
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           $after = (Get-Item $exe).VersionInfo.ProductVersion

@@ -4,6 +4,9 @@
 // manifest matching the public key baked into the app.
 import { VERSION } from './version.js';
 import { settings } from './settings.js';
+import { logSink } from './engines/core.js';
+
+const log = (level, msg) => logSink.fn(level, msg);
 
 const FIFTEEN_MIN = 15 * 60 * 1000;
 let pending = null;
@@ -60,9 +63,15 @@ async function apply(update) {
 
 async function check(why) {
   const api = tauriUpdater();
-  if (!api) return;
+  if (!api) {
+    // In a browser there is nothing to update; in the app this means the window was built
+    // without the Tauri bridge, which is worth saying out loud rather than failing silently.
+    if (why !== 'manual') log('warn', 'update check skipped: no Tauri updater in this window');
+    return;
+  }
   try {
     const update = await api.check();
+    log('info', update ? `update available: ${update.version}` : `update check: up to date (${VERSION})`);
     if (!update) {
       if (why === 'manual') show(`up to date (${VERSION})`, [['Dismiss', hide]]);
       return;
@@ -80,6 +89,7 @@ async function check(why) {
       ],
     ]);
   } catch (e) {
+    log('warn', `update check failed: ${String(e.message || e)}`);
     if (why === 'manual') show(`could not check: ${String(e.message || e)}`, [['Dismiss', hide]]);
   }
 }
@@ -104,3 +114,5 @@ export function startUpdater() {
 }
 
 export { check as checkForUpdate };
+// reachable from a test build's console and from the CI proof
+globalThis.__kslUpdater = { check, get pending() { return pending; } };
