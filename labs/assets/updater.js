@@ -100,6 +100,13 @@ async function check(why) {
       return;
     }
     pending = update;
+    // A test build can say autoupdate=1 so the proof exercises the whole path without a click.
+    // Production never sets it: a person gets Now or Later.
+    if (new URLSearchParams(location.search).has('autoupdate')) {
+      log('warn', `auto-update: applying ${update.version} (test build)`);
+      apply(update);
+      return;
+    }
     const notes = update.body ? ` — ${String(update.body).slice(0, 120)}` : '';
     show(`${VERSION} → ${update.version}${notes}`, [
       ['Now', () => apply(update)],

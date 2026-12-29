@@ -30,7 +30,7 @@ jobs:
           $p = 'labs/desktop.html'
           $html = Get-Content $p -Raw
           $seed = '<script>try{var k="ksl-settings-v1";var s=JSON.parse(localStorage.getItem(k)||"{}");s.preflightOnStart=false;localStorage.setItem(k,JSON.stringify(s));}catch(e){}</script>'
-          $inject = $seed + '<script>if(!location.search){location.replace("desktop.html?selftest=1&model=mediapipe-selfie")}</script>'
+          $inject = $seed + '<script>if(!location.search){location.replace("desktop.html?selftest=1&autoupdate=1&model=mediapipe-selfie")}</script>'
           if ($html -notmatch 'selftest=1') { $html = $html -replace '</head>', "$inject</head>" }
           Set-Content $p $html -NoNewline
 

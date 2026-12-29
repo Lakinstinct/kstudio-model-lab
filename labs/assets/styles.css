@@ -925,3 +925,43 @@ select {
   flex-wrap: wrap;
   margin-top: 0.5rem;
 }
+
+/* Update offer: the one bar that can appear over any screen, so it is styled here once. */
+.updbar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(720px, calc(100vw - 40px));
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.updbar span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.updbar button {
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+.updbar button:first-of-type {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #08121c;
+  font-weight: 600;
+}
