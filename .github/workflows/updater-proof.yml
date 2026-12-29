@@ -80,9 +80,20 @@ jobs:
           $c = Get-Content tauri.conf.json -Raw | ConvertFrom-Json
           $c.version = '1.0.1'
           $c | ConvertTo-Json -Depth 12 | Set-Content tauri.conf.json
+          # the crate version carries too: with only the config changed, the second build reused the
+          # first bundle and published 1.0.1 over a file that was still 1.0.0
+          $cargo = Get-Content Cargo.toml -Raw
+          $cargo = $cargo -replace '(?m)^version = "0\.1\.0"', 'version = "1.0.1"'
+          $cargo = $cargo -replace '(?m)^version = "1\.0\.0"', 'version = "1.0.1"'
+          Set-Content Cargo.toml $cargo -NoNewline
+          (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          Select-String -Path Cargo.toml -Pattern '^version'
           npx --yes "@tauri-apps/cli@2" build --bundles nsis 2>&1 | Tee-Object -FilePath ..\..\build-101.log
-          $nsis = Get-ChildItem target\release\bundle\nsis -Filter '*-setup.exe' | Select-Object -First 1
-          if (-not $nsis) { throw "no NSIS setup produced for V1.0.1" }
+          $nsis = Get-ChildItem target\release\bundle\nsis -Filter '*-setup.exe' | Where-Object { $_.Name -like '*1.0.1*' } | Select-Object -First 1
+          if (-not $nsis) {
+            Get-ChildItem target\release\bundle\nsis | Select-Object Name
+            throw "no NSIS setup named 1.0.1 was produced"
+          }
           Copy-Item $nsis.FullName ..\..\dist\KStudio-Labs-1.0.1-setup.exe -Force
           Copy-Item "$($nsis.FullName).sig" ..\..\dist\KStudio-Labs-1.0.1-setup.exe.sig -Force
           "v1.0.1 $($nsis.Name) $($nsis.Length) bytes" | Out-File ..\..\dist\proof.txt -Append
