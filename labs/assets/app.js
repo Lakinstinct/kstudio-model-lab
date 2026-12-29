@@ -1188,8 +1188,36 @@ function installCrashCapture() {
   );
 }
 
-// Admin mode is an easter egg, as his rules ask: eight taps on the version opens it, and a
-// four-digit PIN unlocks it. Only the everyday settings stay visible otherwise.
+// Admin mode is an easter egg, as his rules ask: eight taps on the version asks for the four-digit
+// PIN, and only a correct PIN opens the Developer section. Only the everyday settings stay visible
+// otherwise. With no PIN stored yet, the first unlock sets one, so the section is never open by default.
+function askAdminPin() {
+  const stored = String(settings.get().logPin || '').replace(/\D/g, '');
+  const ask = globalThis.prompt;
+  if (!ask) {
+    log('warn', 'admin mode refused: this window cannot ask for the PIN');
+    return false;
+  }
+  if (!stored) {
+    const made = String(ask('Set a four-digit PIN for admin mode') || '').replace(/\D/g, '');
+    if (made.length !== 4) {
+      log('warn', 'admin mode refused: a four-digit PIN was not set');
+      hint('Admin mode needs a four-digit PIN. Nothing was opened.', 2600);
+      return false;
+    }
+    settings.set({ logPin: made });
+    log('ok', 'admin PIN set; it also guards Clear on the log');
+    return true;
+  }
+  const asked = String(ask('Four-digit PIN for admin mode') || '').replace(/\D/g, '');
+  if (asked !== stored) {
+    log('warn', 'admin mode refused: the four-digit PIN did not match');
+    hint('Admin mode refused: wrong PIN.', 2200);
+    return false;
+  }
+  return true;
+}
+
 function installVersionTaps() {
   const btn = $('#version');
   if (!btn) return;
@@ -1201,7 +1229,7 @@ function installVersionTaps() {
     last = now;
     if (taps >= 8) {
       taps = 0;
-      globalThis.__kslAdminPrompt = true;
+      if (!askAdminPin()) return;
       globalThis.__kslAdminPrompt = true;
       log('warn', 'admin mode requested: eight taps on the version');
       hint('Admin mode: open Settings, a Developer section is waiting', 2600);
