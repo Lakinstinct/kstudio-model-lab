@@ -20,17 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Serve the site
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path shots | Out-Null
-          $job = Start-Job -ScriptBlock {
-            Set-Location $using:PWD
-            python -m http.server 8123 --directory labs
-          }
-          Start-Sleep -Seconds 3
-          try { (Invoke-WebRequest 'http://127.0.0.1:8123/desktop.html' -UseBasicParsing -TimeoutSec 10).StatusCode } catch { throw "server did not start: $_" }
-
       - name: Run LumaWB in headless Edge
         shell: pwsh
         run: |
@@ -40,6 +29,12 @@ jobs:
           ) | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $edge) { throw 'Edge not found on the runner' }
           Write-Host "edge: $edge"
+          # The server must live in this step: a background job from an earlier step is
+          # killed when that step ends, and then the page never loads.
+          $server = Start-Process -FilePath 'python' -ArgumentList @('-m','http.server','8123','--directory','labs') -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          $code = (Invoke-WebRequest 'http://127.0.0.1:8123/desktop.html' -UseBasicParsing -TimeoutSec 10).StatusCode
+          Write-Host "server answered $code"
           $profile = Join-Path $PWD 'edge-profile'
           $proc = Start-Process -FilePath $edge -PassThru -ArgumentList @(
             '--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1280,900',
@@ -54,6 +49,7 @@ jobs:
             "--user-data-dir=$profile" "--screenshot=$PWD\shots\lumawb.png" `
             'http://127.0.0.1:8123/desktop.html?selftest=1&model=lumawb' 2>&1
           Stop-Process -Id $proc.Id -ErrorAction SilentlyContinue
+          Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
           Get-ChildItem shots | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
