@@ -6,8 +6,9 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'ksl-manifest-'));
 const installer = join(dir, 'KStudio-Labs-1.0-setup.exe');
 writeFileSync(installer, Buffer.from('not really an installer, but bytes are bytes'));
