@@ -1,0 +1,96 @@
+name: installer-wizard-shots
+
+# Captures the NSIS wizard pages and a clean post-update window shot.
+# Run by hand (or from a task wake). Never deploys anything.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wizard:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the released installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          gh release download v1.0.0 --pattern '*-setup.exe' --dir . --clobber
+          $exe = (Get-ChildItem -Filter '*-setup.exe' | Select-Object -First 1).FullName
+          "INSTALLER=$exe" | Out-File -Append $env:GITHUB_ENV
+          Get-FileHash $exe -Algorithm SHA256 | Format-List
+
+      - name: Capture the wizard pages
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot([string]$name) {
+            $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
+            $p = Join-Path $PWD "shots/$name.png"
+            $bmp.Save($p, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            Write-Host "saved $p"
+          }
+          $ws = New-Object -ComObject WScript.Shell
+          $p = Start-Process -FilePath $env:INSTALLER -PassThru
+          Start-Sleep -Seconds 6
+          $null = $ws.AppActivate($p.Id)
+          Start-Sleep -Milliseconds 800
+          Shot '01-welcome'
+
+          # Welcome -> licence (Next is the default button)
+          $ws.SendKeys('{ENTER}'); Start-Sleep -Seconds 3
+          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
+          Shot '02-licence'
+
+          # Accept the licence radio, then Next
+          $ws.SendKeys('%i'); Start-Sleep -Milliseconds 800
+          $ws.SendKeys('{ENTER}'); Start-Sleep -Seconds 3
+          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
+          Shot '03-location'
+
+          # Next -> install progress
+          $ws.SendKeys('{ENTER}'); Start-Sleep -Seconds 4
+          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
+          Shot '04-install'
+
+          # Wait for the finish page (up to 4 minutes) and shoot it
+          $deadline = (Get-Date).AddMinutes(4)
+          while ((Get-Date) -lt $deadline -and -not $p.HasExited) { Start-Sleep -Seconds 3 }
+          Start-Sleep -Seconds 3
+          Shot '05-finish'
+          Get-Process -Name 'KStudio*' -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, MainWindowTitle
+
+      - name: Launch the installed app and shoot the window
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $exe = Join-Path $env:LOCALAPPDATA 'KStudio Labs\KStudio Labs.exe'
+          if (-not (Test-Path $exe)) { throw "installed exe not found at $exe" }
+          $app = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 12
+          $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
+          $bmp.Save((Join-Path $PWD 'shots/06-installed-window.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          "APP_PID=$($app.Id)" | Out-File -Append $env:GITHUB_ENV
+          Write-Host "app started, title: $((Get-Process -Id $app.Id).MainWindowTitle)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-wizard-shots
+          path: shots/
+          if-no-files-found: warn
