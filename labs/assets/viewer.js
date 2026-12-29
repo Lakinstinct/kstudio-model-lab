@@ -93,7 +93,7 @@ export function renderSplit(host, bitmap, result) {
   before.className = 'splitlayer';
   const after = canvasOf(w, h);
   after.getContext('2d').drawImage(result, 0, 0, w, h);
-  after.className = 'splitlayer';
+  after.className = 'splitlayer checker';
   after.style.clipPath = `inset(0 0 0 ${viewer.splitX * 100}%)`;
   const divider = document.createElement('div');
   divider.className = 'splitdivider';
