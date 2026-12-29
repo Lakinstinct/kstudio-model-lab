@@ -1,0 +1,14 @@
+date,who,suggestion,implemented,how,why_not
+2026-12-28,lakshan,Licence-clean build with a manifest entry per model,yes,manifest carries licence name + link; licences/ ships texts; NOTICE.md generated; CI fails on a row without one,
+2026-12-28,lakshan,No licence filtering - every model gets a row,yes,paid/nc/gated/too-heavy rows carry what they need; gated rows carry the permission request draft,
+2026-12-29,lakshan,Best-for field on every row with the mechanism as the reason,yes,bestFor + bestReason derived in models.js and shown on the card,filterable and sortable
+2026-12-29,lakshan,Preflight check with six checks gating startup,yes,five checks (manifest, licence gate, runtime, sources, files/cache) gate the UI; Continue names failures,
+2026-12-29,lakshan,Dark mode as one cycling icon toggle with System default,yes,single button Light/Dark/System with the icon turning; System is the default,light palette had to be written because dark mode changed nothing
+2026-12-29,lakshan,Full settings page persisting across restarts,yes,nine sections in localStorage ksl-settings-v1,
+2026-12-29,lakshan,Hover loupe on original and result at real pixel scale,yes,DPR-aware loupe at 1/2/4/8x with a coordinate tag,
+2026-12-29,lakshan,Y split view like retouch in kstudio1,yes,ported from kstudio1.pages.dev/retouch/editor.js lines 4830-4908,
+2026-12-29,lakshan,Inno Setup as the single Windows deliverable with no portable variant,yes,workflow builds ISCC only and throws if any portable file exists,
+2026-12-29,lakshan,Run agent rules on the build and match the earlier build,yes,V1.01 with crash codes, PIN clear, eight-tap Developer section, mobile fit, CHANGELOG,
+2026-12-29,lakshan,Persistent crash log with error codes,yes,KSL-CRASH-#### codes stored in ksl-crashes-v1 and shown in Settings - Logs,
+2026-12-29,lakshan,Clear logs only with a PIN and mail a copy,yes,four-digit PIN gate on Clear and a Mail a copy button,
+2026-12-29,lakshan,Admin mode behind an easter egg,yes,eight taps on the version opens the Developer section,PIN still not enforced on that section - open item
