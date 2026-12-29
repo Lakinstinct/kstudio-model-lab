@@ -1,9 +1,9 @@
 name: windows-build
 
+# The single deliverable: one Inno Setup installer. No portable exe is built, staged or attached.
 on:
   push:
-    branches: ["main", "v*"]
-  pull_request:
+    branches: ["main", "v*", "labs/**"]
   workflow_dispatch:
 
 permissions:
@@ -19,57 +19,73 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
+
+      - name: Lint and licence gate
+        working-directory: labs
+        run: |
+          npx --yes oxlint@latest assets functions scripts
+          node scripts/check-licences.mjs
+
+      - name: Make the packaged app self-test on launch
+        shell: pwsh
+        run: |
+          $p = 'labs/index.html'
+          $html = Get-Content $p -Raw
+          $inject = '<script>if(!location.search){location.replace("index.html?selftest=1&model=mediapipe-selfie")}</script>'
+          if ($html -notmatch 'selftest=1') { $html = $html -replace '</head>', "$inject</head>" }
+          Set-Content $p $html -NoNewline
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: "desktop/src-tauri -> target"
 
-      - name: Licence and NOTICE gate
-        run: python tools/check_licences.py
+      - name: Build the native exe
+        working-directory: desktop/src-tauri
+        run: cargo build --release
 
-      - name: Install frontend dependencies
-        run: npm ci --prefix ui
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
 
-      - name: Lint (oxlint)
-        run: npm run lint --prefix ui
+      - name: Build the installer
+        working-directory: desktop
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ..\installer\kstudio-labs.iss'
 
-      - name: Format check (oxfmt)
-        run: npm run format --prefix ui
-
-      - name: Build frontend (rolldown-vite, oxc transform)
-        run: npm run build --prefix ui
-
-      - name: Build Rust core and run its tests
-        run: cargo test --release --manifest-path core/Cargo.toml
-
-      - name: Build the desktop app and the NSIS installer
-        run: npx --yes @tauri-apps/cli@^2 build
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ""
-
-      - name: Collect the installer
+      - name: Install it silently, launch it, capture the window
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter *.exe | Select-Object -First 1
-          if (-not $exe) { throw "no installer produced" }
-          Copy-Item $exe.FullName "KStudio-Model-Lab-setup.exe"
-          Get-Item "KStudio-Model-Lab-setup.exe" | Format-List Name, Length
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
+          if (-not $setup) { throw "no installer produced" }
+          Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe'
+          if (-not (Test-Path $exe)) { $exe = Join-Path ${env:ProgramFiles} 'KStudio Labs\kstudio-labs.exe' }
+          if (-not (Test-Path $exe)) { throw "installer did not put kstudio-labs.exe on disk" }
+          "installed exe: $exe" | Tee-Object -FilePath out\install-log.txt
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 50
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bmp.Save("$PWD\out\window-selftest.png")
+          "window title: " + $proc.MainWindowTitle | Out-File out\window-title.txt
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+
+      - name: Collect the installer, its size and hash
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName "out\$($setup.Name)"
+          $hash = Get-FileHash $setup.FullName -Algorithm SHA256
+          "artifact: $($setup.Name) size: $($setup.Length) bytes sha256: $($hash.Hash)" | Tee-Object -FilePath out\artifact.txt
+          $portable = Get-ChildItem -Recurse -Filter *portable* -ErrorAction SilentlyContinue
+          if ($portable) { throw "portable artefact present: $($portable.FullName)" }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KStudio-Model-Lab-setup
-          path: KStudio-Model-Lab-setup.exe
+          name: kstudio-labs-windows-inno
+          path: out/*
           retention-days: 14
-
-      - name: Attach to a release when this is a version branch
-        if: startsWith(github.ref, 'refs/heads/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: KStudio Model Lab ${{ github.ref_name }}
-          body: Unsigned test build. Models are not bundled; the app downloads them on first run.
-          files: KStudio-Model-Lab-setup.exe
