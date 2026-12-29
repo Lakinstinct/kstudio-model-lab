@@ -34,6 +34,7 @@ jobs:
           Write-Host "edge: $edge"
           # The server must live in this step: a background job from an earlier step is
           # killed when that step ends, and then the page never loads.
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
           $server = Start-Process -FilePath 'python' -ArgumentList @('-m','http.server','8123','--directory','labs') -PassThru -WindowStyle Hidden
           Start-Sleep -Seconds 3
           $code = (Invoke-WebRequest 'http://127.0.0.1:8123/desktop.html' -UseBasicParsing -TimeoutSec 10).StatusCode
