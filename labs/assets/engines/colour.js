@@ -197,8 +197,8 @@ export async function runLumaWB(model, bitmap, onProgress) {
   const { session, ort } = await getSession(model, onProgress);
   const sides = sideCandidates(session);
   try {
-    const dims = session.inputMetadata && session.inputMetadata[0] && session.inputMetadata[0].dimensions;
-    console.log(`lumawb: declared input dims ${JSON.stringify(dims)}; candidates ${sides.join(', ')}`);
+    const md = session.inputMetadata && session.inputMetadata[0];
+    log('info', `lumawb: declared input dims ${JSON.stringify(md && md.dimensions)} type ${md && md.type}; trying ${sides.join(', ')}`);
   } catch { /* metadata is optional */ }
   let res = null;
   let lastErr = null;
@@ -209,7 +209,7 @@ export async function runLumaWB(model, bitmap, onProgress) {
     } catch (e) {
       lastErr = e;
       if (!/dimension|shape|expected/i.test(String(e && e.message))) throw e;
-      log('warn', `lumawb: ${s} px refused by the model, trying the next size`);
+      log('warn', `lumawb: ${s} px refused — ${String(e && e.message).replace(/\s+/g, ' ').slice(0, 160)}`);
       console.log(`lumawb: ${s} px refused: ${String(e && e.message).slice(0, 200)}`);
     }
   }
