@@ -782,3 +782,10 @@ select {
   border-color: var(--selline);
   color: var(--accent);
 }
+.scene {
+  margin-top: 0.25rem;
+  font: 11px var(--mono);
+  color: var(--muted);
+  border-left: 2px solid var(--line);
+  padding-left: 0.4rem;
+}

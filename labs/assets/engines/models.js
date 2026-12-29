@@ -34,6 +34,7 @@ export const MODELS = [
     runtime: 'MediaPipe Tasks (WASM)',
     params: 'n/a',
     release: '2023',
+    scene: 'real scenes: measured, fails (0.9-6.9% of the frame kept)',
     note: 'Tiny speed baseline. Coarse edges, good for a preview. On five real terrace photos it kept 0.9 to 6.9 percent of the frame opaque: two pots at best, never the hose, the hard shadow or the sky edge.',
   },
   {
@@ -50,6 +51,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime (WebGPU/WASM)',
     params: '6.1M',
     release: '2022 (quantised build 2024)',
+    scene: 'real scenes: measured, fails (nothing kept on 5 photos)',
     note: 'The browser default in KStudio. Measured here on a 2687x3356 portrait at 256 px: the head is lost entirely. The shipped build runs a different resolution, so this is evidence about this run, not a verdict on the model. On five real terrace photos it kept 0.0 percent of the frame: nothing at all.',
   },
   {
@@ -66,6 +68,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '6.1M',
     release: '2022 (fp32 build 2024)',
+    scene: 'real scenes: measured, fails (0.0-1.2% kept)',
     note: 'Same weights unquantised. In the September tests it restored the whole subject where q8 lost it. On five real terrace photos it kept 0.0 to 1.2 percent of the frame, three small fragments at best.',
   },
   {
@@ -83,6 +86,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '44.4M',
     release: '2020',
+    scene: 'real scenes: untested',
     note: 'People-trained. Heavy for an 8 GB laptop on WASM.',
   },
   {
@@ -100,6 +104,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '44.4M',
     release: '2020',
+    scene: 'real scenes: untested',
     note: 'General saliency, not portrait-tuned. Kept because visayes ships it as its quality 3.',
   },
   {
@@ -117,6 +122,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '44.1M',
     release: '2022',
+    scene: 'real scenes: untested',
     note: 'AGPL conversion. Lab only, never in a product build.',
   },
   {
@@ -134,6 +140,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime WebGPU',
     params: '44.4M',
     release: '2024',
+    scene: 'real scenes: untested (stopped at the 105 s cap here)',
     note: 'Desktop-browser only in KStudio. Needs WebGPU; on WASM it fails or crawls.',
   },
   {
@@ -151,6 +158,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime WebGPU',
     params: '220.7M',
     release: '2024',
+    scene: 'real scenes: untested',
     note: 'Portrait-tuned BiRefNet. Big download, best hair on people.',
   },
   {
@@ -168,6 +176,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime WebGPU',
     params: '220.7M',
     release: '2024',
+    scene: 'real scenes: untested',
     note: 'Full general model. The quality reference, not the daily driver.',
   },
   {
@@ -185,6 +194,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '44.1M',
     release: '2023',
+    scene: 'real scenes: untested',
     note: 'Non-commercial licence. Lab only, same rule as 4x-UltraSharp.',
   },
   {
@@ -202,6 +212,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '220.7M',
     release: '2024',
+    scene: 'real scenes: untested',
     note: 'Bria states it is built on BiRefNet. The paid leader, open-architecture.',
   },
   {
@@ -218,6 +229,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '94.6M',
     release: '2025',
+    scene: 'real scenes: untested',
     note: 'The BEN2 prototype the desktop build has been chasing.',
   },
 
@@ -243,6 +255,7 @@ export const MODELS = [
     why: 'two-stage graph: it wants rgb_depth, rgb_matting and four DINOv3 feature maps (f0 to f3) from the backbone graph, so it cannot be fed a single image yet. Wiring the backbone pass is the next step.',
     probed:
       'download 597 ms for 104 MB, session load 809 ms, inputs rgb_depth, rgb_matting, f0, f1, f2, f3, outputs coarse_alpha and edit_depth',
+    scene: 'real scenes: untested (cannot run: two-stage graph)',
     note: 'Their own model: a router that picks a branch per image, built on DINOv3 with Depth Anything V2 and BiRefNet inside. This is the WBGNet he tested in November, which did well on portraits and poorly on white product shots.',
   },
   {
@@ -301,6 +314,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime WebGPU',
     params: '220.7M',
     release: '2024',
+    scene: 'real scenes: untested',
     note: 'Not withoutBG model: it is the BiRefNet general graph they bundle for comparison. Labelled plainly so it is never credited to them.',
   },
   {
@@ -358,6 +372,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime WebGPU',
     params: '220.7M',
     release: '2025',
+    scene: 'real scenes: untested',
     note: 'Fine-tuned for illustration and anime, with open code, weights and data. Reported better than BiRefNet and close to Photoroom on cartoon edges; that is their claim, not my measurement.',
   },
   {
@@ -995,6 +1010,7 @@ export function withMeta(m) {
   const b = bestFor(m);
   return {
     ...m,
+    scene: m.scene || null,
     needs: needsOf(m),
     licenceUrl: m.licenceUrl || LICENCE_URLS[m.licence] || null,
     author: m.author || 'see model card',

@@ -118,6 +118,7 @@ function renderModels() {
     card.appendChild(need);
     const best = el('div', 'best', `best for: ${m.bestFor.join(', ')} — ${m.bestReason}`);
     card.appendChild(best);
+    if (m.scene) card.appendChild(el('div', 'scene', m.scene));
     if (m.licenceUrl) {
       const lic = el('a', 'liclink', 'licence text');
       lic.href = m.licenceUrl;
