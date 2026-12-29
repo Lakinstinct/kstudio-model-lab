@@ -52,6 +52,8 @@ export const PINS = {
     'f0843e38f6a4e88efc8c5fad4178ad7ed6c818346ce12f82e7b579324fe7e0c5',
   'https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx':
     '1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6',
+  'https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx':
+    '75da6c8d2f8096ec743d071951be73b4a8bc7b3e51d9a6625d63644f90ffeedb',
   'https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0/eng.traineddata.gz':
     'ed350f3752f81ee8f38769edc14d92d997dababe23b565c59879372cc46a2468',
   'https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0_best/eng.traineddata.gz':
