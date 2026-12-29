@@ -5,6 +5,12 @@ name: installer-wizard-shots
 
 on:
   workflow_dispatch:
+  push:
+    # Workflow files that exist only on a non-default branch cannot be
+    # dispatched through the API (GitHub registers them from main), so the
+    # job also runs when this file itself changes on a branch.
+    branches: [labs/updater-proof]
+    paths: ['.github/workflows/installer-wizard.yml']
 
 permissions:
   contents: read
