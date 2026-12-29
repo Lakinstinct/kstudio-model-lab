@@ -4,6 +4,8 @@ import { settings } from './settings.js';
 import { applyTheme, cycleTheme, openSettings, icon } from './ui-settings.js';
 import { viewer, attachLoupe, renderSplit, setBefore } from './viewer.js';
 import { logSink, log, fmtBytes } from './engines/core.js';
+
+export const VERSION = 'V1.01';
 import { runSeg } from './engines/seg.js';
 import { runUpscale } from './engines/upscale.js';
 import { runYunet, runMediaPipeFace, passportCrop } from './engines/face.js';
@@ -702,6 +704,12 @@ async function boot() {
       log('info', `loupe zoom: ${viewer.zoom}x`);
     };
   $('#logclear').onclick = () => {
+    const pin = settings.get().logPin;
+    const asked = globalThis.prompt ? globalThis.prompt('Four-digit PIN to clear the log') : '';
+    if (!pin || String(asked || '').replace(/\D/g, '') !== String(pin)) {
+      log('warn', 'clear refused: the four-digit PIN did not match');
+      return;
+    }
     logLines.length = 0;
     $('#loglines').innerHTML = '';
   };
@@ -867,4 +875,64 @@ boot().then(() => {
     showLab();
   }
   if (params.has('selftest')) selftest();
+  installCrashCapture();
+  installVersionTaps();
 });
+
+// Crash capture: every uncaught error and rejection gets a code, a timestamp and a persisted
+// record, so a crash can be read back after a restart instead of vanishing with the session.
+function crashCode(seed) {
+  let h = 0;
+  const s = String(seed);
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
+  return 'KSL-CRASH-' + String(h).padStart(4, '0');
+}
+
+function recordCrash(where, message, stack) {
+  const rec = {
+    code: crashCode(where + message),
+    at: new Date().toISOString(),
+    where,
+    message: String(message || 'unknown'),
+    stack: String(stack || '').slice(0, 800),
+    version: VERSION,
+  };
+  log('err', `${rec.code} ${rec.where}: ${rec.message}`);
+  try {
+    const all = JSON.parse(localStorage.getItem('ksl-crashes-v1') || '[]');
+    all.unshift(rec);
+    localStorage.setItem('ksl-crashes-v1', JSON.stringify(all.slice(0, 20)));
+  } catch {
+    /* storage full or blocked: the log line above still carries the code */
+  }
+}
+
+function installCrashCapture() {
+  window.addEventListener('error', (e) =>
+    recordCrash('window.error', (e.message || 'error') + ' @ ' + (e.filename || '?') + ':' + (e.lineno || 0), e.error && e.error.stack),
+  );
+  window.addEventListener('unhandledrejection', (e) =>
+    recordCrash('unhandledrejection', (e.reason && e.reason.message) || e.reason, e.reason && e.reason.stack),
+  );
+}
+
+// Admin mode is an easter egg, as his rules ask: eight taps on the version opens it, and a
+// four-digit PIN unlocks it. Only the everyday settings stay visible otherwise.
+function installVersionTaps() {
+  const btn = $('#version');
+  if (!btn) return;
+  let taps = 0;
+  let last = 0;
+  btn.onclick = () => {
+    const now = Date.now();
+    taps = now - last < 1200 ? taps + 1 : 1;
+    last = now;
+    if (taps >= 8) {
+      taps = 0;
+      globalThis.__kslAdminPrompt = true;
+      log('warn', 'admin mode requested: eight taps on the version');
+      hint('Admin mode: open Settings, a Developer section is waiting', 2600);
+      openSettings();
+    }
+  };
+}

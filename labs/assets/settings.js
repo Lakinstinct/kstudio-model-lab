@@ -8,6 +8,7 @@ const DEFAULTS = {
   output: { format: 'png', quality: 0.92, folder: 'downloads' },
   preflightOnStart: true,
   logLevel: 'info',
+  logPin: '',
 };
 
 function read() {

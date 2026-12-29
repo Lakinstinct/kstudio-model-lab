@@ -39,6 +39,11 @@ const ORDER = ['system', 'light', 'dark'];
 const LABEL = { system: 'System', light: 'Light', dark: 'Dark' };
 
 export function applyTheme() {
+  const tb = document.getElementById('theme-toggle');
+  if (tb) {
+    tb.classList.add('spin');
+    setTimeout(() => tb.classList.remove('spin'), 360);
+  }
   const mode = settings.get().theme;
   const dark =
     mode === 'dark' ||
@@ -59,6 +64,24 @@ export function cycleTheme() {
   settings.set({ theme: next });
   applyTheme();
   log('info', `theme: ${LABEL[next]}`);
+}
+
+function pinInput() {
+  const wrap = document.createElement('span');
+  const inp = document.createElement('input');
+  inp.type = 'password';
+  inp.inputMode = 'numeric';
+  inp.maxLength = 4;
+  inp.placeholder = '----';
+  inp.className = 'pininput';
+  inp.value = settings.get().logPin || '';
+  inp.onchange = () => {
+    const v = String(inp.value || '').replace(/\D/g, '').slice(0, 4);
+    inp.value = v;
+    settings.set({ logPin: v });
+  };
+  wrap.appendChild(inp);
+  return wrap;
 }
 
 function row(labelText, control, hint) {
@@ -343,6 +366,35 @@ export async function openSettings() {
     ),
   );
   logs.appendChild(
+    row(
+      'Clear PIN',
+      pinInput(),
+      'Clearing the log asks for this four-digit PIN. Without it the Clear button refuses.',
+    ),
+  );
+  logs.appendChild(
+    button(
+      'Mail a copy',
+      () => {
+        const lines = (globalThis.__logLines || []).map((l) => l.line).join('\n');
+        const body = encodeURIComponent(lines.slice(0, 1800));
+        location.href = `mailto:?subject=KStudio Labs log ${new Date().toISOString()}&body=${body}`;
+      },
+      'file',
+    ),
+  );
+  const crashes = JSON.parse(localStorage.getItem('ksl-crashes-v1') || '[]');
+  logs.appendChild(
+    row(
+      'Crash records',
+      Object.assign(document.createElement('span'), {
+        className: 'muted',
+        textContent: crashes.length ? `${crashes.length} stored, newest ${crashes[0].code}` : 'none',
+      }),
+      'Every uncaught error gets a KSL-CRASH code, a timestamp and a stored record.',
+    ),
+  );
+  logs.appendChild(
     button(
       'Export log',
       () => {
@@ -357,6 +409,25 @@ export async function openSettings() {
     ),
   );
   host.appendChild(logs);
+
+  // 8a. Developer, only after the eight-tap easter egg
+  if (globalThis.__kslAdminPrompt) {
+    const dev = section('Developer', 'check');
+    dev.appendChild(
+      row(
+        'Admin mode',
+        Object.assign(document.createElement('span'), { className: 'muted', textContent: 'unlocked by eight taps on the version' }),
+        'Everyday settings stay visible; this section is the rest.',
+      ),
+    );
+    dev.appendChild(
+      button('Clear stored crash records', () => {
+        localStorage.removeItem('ksl-crashes-v1');
+        openSettings();
+      }, 'trash'),
+    );
+    host.appendChild(dev);
+  }
 
   // 8. Updates
   const upd = section('Updates', 'refresh');
