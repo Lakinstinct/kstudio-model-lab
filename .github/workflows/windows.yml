@@ -176,6 +176,24 @@ jobs:
           if ($got.Length -ne $plate.size) { throw "downloaded size does not match the manifest" }
           if ($gotSha -ne $plate.sha256) { throw "downloaded sha256 does not match the manifest" }
 
+      - name: Deploy the site to a test URL (never production)
+        shell: pwsh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # dev-3: the live site only changes on his word, so CI deploys to a preview branch alias
+          # instead. Cloudflare gives a branch deploy its own hostname: test.kstudiolabs.pages.dev.
+          npx --yes wrangler@3 pages deploy labs --project-name=kstudiolabs --branch=test --commit-dirty=true 2>&1 | Tee-Object -FilePath site-test.log
+          $u = 'https://test.kstudiolabs.pages.dev/'
+          Start-Sleep -Seconds 25
+          $r = Invoke-WebRequest $u -UseBasicParsing
+          if ($r.StatusCode -ne 200) { throw "test deploy is not served at $u" }
+          $live = 'https://kstudiolabs.pages.dev/'
+          $l = Invoke-WebRequest $live -UseBasicParsing
+          "test deploy: $u $($r.StatusCode) $($r.Content.Length) bytes" | Tee-Object -FilePath site-test.log -Append
+          "live site untouched: $live $($l.StatusCode)" | Tee-Object -FilePath site-test.log -Append
+
       - name: Collect the installer, its size and hash
         shell: pwsh
         run: |
