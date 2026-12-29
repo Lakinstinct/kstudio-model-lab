@@ -232,6 +232,38 @@ fn diag(engine: &Engine, manifest: &Manifest, models_dir: &PathBuf, id: &str, ph
         }
     }
     drop(outs);
+    // The same photo through the two normalisations the family uses, because the mask
+    // being empty is usually the input scaling rather than the output: ImageNet mean/std
+    // for the u2net family, half-offset (0.5/1.0) for isnet-general-use.
+    for (label, mean, std) in [
+        ("imagenet mean/std", MEAN, STD),
+        ("half offset 0.5/1.0", [0.5f32, 0.5, 0.5], [1.0f32, 1.0, 1.0]),
+    ] {
+        let d2 = kscore::imgutil::to_nchw(&small, mean, std);
+        let Ok(t2) = kscore::engine::tensor([1, 3, size as i64, size as i64], d2) else {
+            continue;
+        };
+        let Ok(o2) = kscore::engine::run_named(&mut session, &name, t2) else {
+            println!("  {label}: run failed");
+            continue;
+        };
+        match kscore::engine::output_f32(&o2, 0) {
+            Ok(d) => {
+                let n = d.len();
+                let mean_v: f64 = d.iter().map(|x| *x as f64).sum::<f64>() / n.max(1) as f64;
+                let over_half = d.iter().filter(|x| **x > 0.5).count() as f64;
+                let mask = kscore::imgutil::mask_from_output(&d, size, size, false, false);
+                let total: u64 = mask.pixels().map(|p| p[0] as u64).sum();
+                println!(
+                    "  {label}: output mean {mean_v:.4}, >0.5 {:.1}% of frame, mean alpha {:.1}",
+                    100.0 * over_half / n.max(1) as f64,
+                    total as f64 / (size as f64 * size as f64)
+                );
+            }
+            Err(e) => println!("  {label}: {e}"),
+        }
+    }
+
     if let Some((oname, raw)) = per_output.first() {
         println!("  first output {oname}: {} values, photo {ow}x{oh}, working {size}x{size}", raw.len());
         for (label, sig, mm) in [
