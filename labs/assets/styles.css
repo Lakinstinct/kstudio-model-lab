@@ -860,3 +860,27 @@ select {
     font-size: 1.1rem;
   }
 }
+.fit {
+  margin-top: 0.2rem;
+  font: 11px var(--mono);
+}
+.fit.ok {
+  color: var(--ok);
+}
+.fit.tight {
+  color: var(--warn);
+}
+.fit.no {
+  color: var(--bad);
+}
+.fit.unknown {
+  color: var(--muted);
+}
+.forcelabel {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.25rem;
+  font: 11px var(--mono);
+  color: var(--muted);
+}

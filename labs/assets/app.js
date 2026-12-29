@@ -26,6 +26,7 @@ const state = {
   bestFilter: 'all',
   bestSort: false,
   preflight: null,
+  forceFit: new Set(),
 };
 
 const $ = (s) => document.querySelector(s);
@@ -122,6 +123,44 @@ function renderModels() {
     card.appendChild(best);
     if (m.scene) card.appendChild(el('div', 'scene', m.scene));
     if (m.mem) card.appendChild(el('div', 'scene memline', m.mem));
+    const fit = fitFor(m);
+    const notLocal =
+      m.needs === 'paid'
+        ? ['unknown', 'this machine: nothing to load, it runs in the cloud with your key']
+        : m.needs === 'gated'
+          ? ['unknown', 'this machine: nothing to load, the weights need an access grant first']
+          : m.runnable === false
+            ? ['unknown', `this machine: not runnable in this build (${m.why || 'see the licence line'})`]
+            : null;
+    const fitLine = el(
+      'div',
+      'fit ' + (notLocal ? notLocal[0] : fit.verdict),
+      notLocal
+        ? notLocal[1]
+        : fit.verdict === 'ok'
+          ? `this machine: usable, ${fit.why}`
+          : fit.verdict === 'tight'
+            ? `this machine: tight, ${fit.why}`
+            : fit.verdict === 'no'
+              ? `this machine: not enough memory, ${fit.why}`
+              : `this machine: unknown, ${fit.why}`,
+    );
+    card.appendChild(fitLine);
+    if (!notLocal && (fit.verdict === 'no' || fit.verdict === 'tight')) {
+      const force = el('label', 'forcelabel', '');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = state.forceFit.has(m.id);
+      cb.onchange = () => {
+        if (cb.checked) state.forceFit.add(m.id);
+        else state.forceFit.delete(m.id);
+        log('warn', `${m.name}: try anyway ${cb.checked ? 'on' : 'off'}`);
+        renderResults();
+      };
+      force.appendChild(cb);
+      force.appendChild(document.createTextNode(' Try anyway on this machine'));
+      card.appendChild(force);
+    }
     if (m.licenceUrl) {
       const lic = el('a', 'liclink', 'licence text');
       lic.href = m.licenceUrl;
@@ -188,6 +227,39 @@ function setProgress(m, frac) {
 }
 
 /* ---------- runners ---------- */
+// Every model ships. Nothing is filtered out by size, and the app decides at run time what this
+// machine can take. The verdict names both numbers: what the model needs and what is here.
+export function fitFor(model) {
+  const m = model;
+  const measured = /measured peak (\d+) MB/.exec(m.mem || '');
+  const disk = /disk ([\d.]+) (GB|MB)/.exec(m.mem || '');
+  const diskMB = disk ? (disk[2] === 'GB' ? Number(disk[1]) * 1024 : Number(disk[1])) : 0;
+  // Peak RAM: measured where measured; otherwise the weight file plus a working set, marked as an estimate.
+  const needMB = measured ? Number(measured[1]) : diskMB ? Math.round(diskMB * 2.5 + 350) : 0;
+  const estimated = !measured;
+  const haveMB = (navigator.deviceMemory || 0) * 1024;
+  const cores = navigator.hardwareConcurrency || 1;
+  if (!haveMB)
+    return { verdict: 'unknown', needMB, haveMB, estimated, why: 'this browser does not report memory' };
+  if (needMB > haveMB * 0.75)
+    return {
+      verdict: 'no',
+      needMB,
+      haveMB,
+      estimated,
+      why: `needs about ${needMB} MB, this machine reports ${haveMB} MB`,
+    };
+  if (needMB > haveMB * 0.45)
+    return {
+      verdict: 'tight',
+      needMB,
+      haveMB,
+      estimated,
+      why: `about ${needMB} MB of ${haveMB} MB, and ${cores} cores`,
+    };
+  return { verdict: 'ok', needMB, haveMB, estimated, why: `about ${needMB} MB of ${haveMB} MB` };
+}
+
 async function runModel(model, _opts = {}) {
   if (!state.bitmap) {
     log('warn', 'choose a photo first');
@@ -199,6 +271,15 @@ async function runModel(model, _opts = {}) {
     state.results.set(model.id, { error: gate.why, ms: 0, model, blocked: true });
     setModelState(model, 'blocked', 'var(--warn)');
     log('warn', `${model.name}: ${gate.why}`);
+    renderResults();
+    return;
+  }
+  const fit = fitFor(model);
+  if (fit.verdict === 'no' && !state.forceFit.has(model.id)) {
+    const why = `not started: this model ${fit.why}${fit.estimated ? ' (estimated from its weight size)' : ' (measured)'}. Try anyway is on the row if you want to risk it.`;
+    state.results.set(model.id, { error: why, ms: 0, model, blocked: true });
+    setModelState(model, 'blocked', 'var(--warn)');
+    log('warn', `${model.name}: ${why}`);
     renderResults();
     return;
   }
