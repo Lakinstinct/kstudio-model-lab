@@ -37,6 +37,21 @@ const manifest = {
     },
   },
 };
+// Refuse to replace a published version with different bytes: a client that already has that
+// version would be told it is up to date while the file behind it changed. A re-release needs a
+// version bump, and that is the caller's decision, not something to do quietly.
 const out = arg('out', 'update.json');
+try {
+  const prev = JSON.parse(readFileSync(out, 'utf8'));
+  const prevPlate = prev.platforms && prev.platforms['windows-x86_64'];
+  if (prevPlate && prev.version === version && prevPlate.sha256 && prevPlate.sha256 !== sha256) {
+    console.error(
+      `refusing to publish: version ${version} is already published with sha256 ${prevPlate.sha256}, and this build is ${sha256}. Bump the version for a new release.`,
+    );
+    process.exit(3);
+  }
+} catch {
+  /* no previous manifest at this path, which is the normal first publish */
+}
 writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`${out}: ${version} ${bytes.length} bytes sha256 ${sha256}`);

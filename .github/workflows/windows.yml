@@ -21,6 +21,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Run the tests
+        run: |
+          node tests/version.test.mjs
+          node tests/manifest.test.mjs
+
       - name: Lint and licence gate
         working-directory: labs
         run: |

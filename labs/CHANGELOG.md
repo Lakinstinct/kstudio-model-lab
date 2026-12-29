@@ -2,7 +2,11 @@
 
 Newest first. The default README is the showcase; this file carries the update detail.
 
-## V1.01 — 2026-12-29
+## V1.0 — 2026-12-29
+
+Version numbering restarts here as he asked today: V1.0 now, V1.01, V1.02 next, a major only for a
+big change. An older rule of his wrote versions in the V1.01 shape; if he wants that shape back it
+is one string in labs/assets/version.js and nothing else.
 
 - Preflight runs before any model on every start: manifest integrity, licence gate, runtime,
   sources, files and cache. It gates the UI, and the Continue button names what failed.

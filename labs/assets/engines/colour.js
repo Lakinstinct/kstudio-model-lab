@@ -156,9 +156,23 @@ function autoTone(bitmap) {
   return { display: c, meta: { lo, hi } };
 }
 
-export async function runLumaWB(model, bitmap, onProgress) {
-  const { session, ort } = await getSession(model, onProgress);
-  const side = 256;
+// The side the model actually declares, then the sizes we know this export family uses. The old
+// fixed 256 failed on every run with "input 256, expected 448"; the declared shape wins, and a
+// dimension error moves to the next candidate instead of failing the row.
+function sideCandidates(session) {
+  const out = [];
+  try {
+    const dims = session.inputMetadata && session.inputMetadata[0] && session.inputMetadata[0].dimensions;
+    const h = Array.isArray(dims) ? dims[2] : null;
+    if (typeof h === 'number' && h > 0) out.push(h);
+  } catch {
+    /* metadata is optional; the candidates below still cover it */
+  }
+  for (const s of [448, 256, 512]) if (!out.includes(s)) out.push(s);
+  return out;
+}
+
+async function runLumaWBAt(session, ort, bitmap, side) {
   const small = canvasOf(side, side);
   const sctx = small.getContext('2d', { willReadFrequently: true });
   sctx.drawImage(bitmap, 0, 0, side, side);
@@ -176,8 +190,32 @@ export async function runLumaWB(model, bitmap, onProgress) {
   const o = res[session.outputNames[0]];
   if (o.dims.length !== 4 || o.dims[1] !== 3)
     throw new Error(`unexpected LumaWB output shape ${o.dims.join('x')}`);
+  return { o, t, n, side };
+}
+
+export async function runLumaWB(model, bitmap, onProgress) {
+  const { session, ort } = await getSession(model, onProgress);
+  const sides = sideCandidates(session);
+  let res = null;
+  let lastErr = null;
+  for (const s of sides) {
+    try {
+      res = await runLumaWBAt(session, ort, bitmap, s);
+      break;
+    } catch (e) {
+      lastErr = e;
+      if (!/dimension|shape|expected/i.test(String(e && e.message))) throw e;
+      log('warn', `lumawb: ${s} px refused by the model, trying the next size`);
+    }
+  }
+  if (!res) throw lastErr || new Error('LumaWB could not run at any size');
+  const o = res.o;
+  const t = res.t;
+  const n = res.n;
   const oh = o.dims[2],
     ow = o.dims[3];
+  const side = res.side;
+  log('info', `lumawb ran at ${side}x${side}`);
   const ch = ow * oh;
   let gr = 0,
     gg = 0,
