@@ -112,22 +112,28 @@ jobs:
           node scripts/update-manifest.mjs --installer "$($setup.FullName)" --version $ver --url "https://kstudiolabs.pages.dev/downloads/$($setup.Name)" --signature $sig --notes "KStudio Labs $ver" --out desktop\dist\update.json
           Get-Content desktop\dist\update.json
 
-      - name: Publish the manifest and the installer to our own Cloudflare Pages
+      - name: Publish the release to the updates-only Pages project
         shell: pwsh
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          New-Item -ItemType Directory -Force -Path stage\downloads | Out-Null
-          Copy-Item labs\* stage\ -Recurse -Force
-          Copy-Item desktop\dist\*.exe stage\downloads\ -Force
-          Copy-Item desktop\dist\update.json stage\downloads\ -Force
-          npx --yes wrangler@3 pages deploy stage --project-name=kstudiolabs --branch=main --commit-dirty=true 2>&1 | Tee-Object -FilePath publish.log
-          $u = 'https://kstudiolabs.pages.dev/downloads/update.json'
+          # Releases only. This project carries the installer, its .sig and update.json, never the
+          # app itself; kstudiolabs.pages.dev stays untouched and deploys only on his word.
+          New-Item -ItemType Directory -Force -Path stage | Out-Null
+          Copy-Item desktop\dist\*.exe stage\ -Force
+          Copy-Item desktop\dist\*.sig stage\ -Force -ErrorAction SilentlyContinue
+          Copy-Item desktop\dist\update.json stage\ -Force
+          npx --yes wrangler@3 pages deploy stage --project-name=kstudiolabs-updates --branch=main --commit-dirty=true 2>&1 | Tee-Object -FilePath publish.log
+          $u = 'https://kstudiolabs-updates.pages.dev/update.json'
           Start-Sleep -Seconds 20
           $r = Invoke-WebRequest $u -UseBasicParsing
           if ($r.StatusCode -ne 200) { throw "update.json is not served at $u" }
-          "update.json served: $($r.StatusCode), $($r.Content.Length) bytes" | Tee-Object -FilePath publish.log -Append
+          $j = $r.Content | ConvertFrom-Json
+          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
+          if (-not $j.platforms.'windows-x86_64'.sha256) { throw 'published manifest has no sha256' }
+          if ($j.platforms.'windows-x86_64'.size -ne $setup.Length) { throw 'published manifest size does not match the installer' }
+          "update.json served: $($r.StatusCode), version $($j.version), $($j.platforms.'windows-x86_64'.size) bytes" | Tee-Object -FilePath publish.log -Append
 
       - name: Collect the installer, its size and hash
         shell: pwsh
