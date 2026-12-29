@@ -26,9 +26,14 @@ async function paintJobCounts() {
       if (!c) {
         c = document.createElement('span');
         c.className = 'dtcount';
+        c.setAttribute('aria-hidden', 'true');
+        t.appendChild(document.createTextNode(' '));
         t.appendChild(c);
       }
-      c.textContent = String(counts.get(job.id) ?? 0);
+      const n = counts.get(job.id) ?? 0;
+      c.textContent = String(n);
+      // the label a screen reader reads stays the job name; the count is decoration
+      t.setAttribute('aria-label', `${job.label}, ${n} models`);
     });
     return true;
   };
@@ -40,6 +45,16 @@ async function paintJobCounts() {
 /* ---------- filters as chips ---------- */
 function wireChips() {
   const sel = $('#bestfilter');
+  const why = {
+    all: 'every model in this job',
+    portrait: 'models that keep one person against a plain background',
+    group: 'models that keep several people',
+    'real scene': 'models that keep the subject when the background is busy',
+    product: 'models that keep an object and its edges',
+  };
+  for (const chip of document.querySelectorAll('#dtfilters .chip')) {
+    chip.title = `show only: ${why[chip.dataset.best] || chip.dataset.best}`;
+  }
   for (const chip of document.querySelectorAll('#dtfilters .chip')) {
     chip.onclick = () => {
       for (const c of document.querySelectorAll('#dtfilters .chip')) c.classList.toggle('on', c === chip);

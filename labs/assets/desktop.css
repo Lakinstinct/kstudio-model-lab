@@ -294,11 +294,19 @@ body.dt {
 .dtmodels .bar,
 .dtmodels .model > .muted,
 .dtmodels .liclink,
-.dtmodels .forcelabel,
-.dtmodels .perm,
-.dtmodels .err,
-.dtmodels .state {
+.dtmodels .perm {
   display: none;
+}
+/* Try anyway, the state and the error stay reachable: the refusal text points at them. */
+.dtmodels .forcelabel,
+.dtmodels .state,
+.dtmodels .err {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.dtmodels .err {
+  color: var(--bad);
 }
 .dtmodels button.run {
   display: none;
@@ -495,10 +503,34 @@ body.dt {
   position: fixed;
   inset: 48px 0 0 0;
   z-index: 40;
-  overflow: auto;
-  padding: 18px 22px;
+  padding: 18px 22px 0;
   background: var(--bg);
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.dtpf > h2,
+.dtpf > p,
+.dtpf > .pfrecs,
+.dtpf > .pflist {
+  flex: 0 0 auto;
+}
+.dtpf > .pfrecs,
+.dtpf > .pflist {
+  overflow: auto;
+  min-height: 0;
+}
+/* Continue never scrolls away: it is pinned to the bottom of the panel at every window size. */
+.dtpf .pfaactions {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .dtpf[hidden] {
   display: none;

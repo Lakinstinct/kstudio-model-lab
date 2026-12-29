@@ -244,8 +244,17 @@ export function fitFor(model) {
   const disk = /disk ([\d.]+) (GB|MB)/.exec(m.mem || '');
   const diskMB = disk ? (disk[2] === 'GB' ? Number(disk[1]) * 1024 : Number(disk[1])) : 0;
   // Peak RAM: measured where measured; otherwise the weight file plus a working set, marked as an estimate.
-  const needMB = measured ? Number(measured[1]) : diskMB ? Math.round(diskMB * 2.5 + 350) : 0;
+  const needMB = measured ? Number(measured[1]) : diskMB ? Math.round(diskMB * 2.5 + 350) : null;
   const estimated = !measured;
+  // No figure is not the same as no memory: say unknown rather than "about 0 MB".
+  if (needMB == null)
+    return {
+      verdict: 'unknown',
+      needMB: null,
+      haveMB: (navigator.deviceMemory || 0) * 1024,
+      estimated: false,
+      why: 'no memory figure recorded for this model',
+    };
   const haveMB = (navigator.deviceMemory || 0) * 1024;
   const cores = navigator.hardwareConcurrency || 1;
   if (!haveMB)
