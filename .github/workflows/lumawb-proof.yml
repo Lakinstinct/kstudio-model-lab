@@ -40,19 +40,20 @@ jobs:
           ) | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $edge) { throw 'Edge not found on the runner' }
           Write-Host "edge: $edge"
-          $url = 'http://127.0.0.1:8123/desktop.html?selftest=1&model=lumawb'
-          $common = @('--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1280,900',
-                      "--user-data-dir=$PWD\edge-profile", '--virtual-time-budget=240000',
-                      '--run-all-compositor-stages-before-draw')
-          $dom = & $edge @common '--dump-dom' $url 2>&1 | Out-String
-          $dom | Out-File -Encoding utf8 shots/dom.html
-          $shot = Join-Path $PWD 'shots/lumawb.png'
-          $null = & $edge @common "--screenshot=$shot" $url 2>&1
-          $banner = [regex]::Match($dom, 'SELFTEST (OK|FAILED)[^<]*')
-          if (-not $banner.Success) { throw 'no self-test banner in the page: the run did not finish' }
-          Write-Host "BANNER: $($banner.Value)"
-          if ($banner.Value -notmatch '^SELFTEST OK') { throw "self-test failed: $($banner.Value)" }
-          $banner.Value | Out-File -Encoding utf8 shots/banner.txt
+          $profile = Join-Path $PWD 'edge-profile'
+          $proc = Start-Process -FilePath $edge -PassThru -ArgumentList @(
+            '--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1280,900',
+            "--user-data-dir=$profile", '--remote-debugging-port=9222', 'about:blank'
+          )
+          Start-Sleep -Seconds 4
+          $env:LIMIT_MS = '300000'
+          node tools/ci/lumawb.mjs
+          if ($LASTEXITCODE -ne 0) { throw "self-test did not pass (exit $LASTEXITCODE)" }
+          # a screenshot of the same page once the run has finished
+          $shot = & $edge --headless=new --no-sandbox --disable-gpu --window-size=1280,900 `
+            "--user-data-dir=$profile" "--screenshot=$PWD\shots\lumawb.png" `
+            'http://127.0.0.1:8123/desktop.html?selftest=1&model=lumawb' 2>&1
+          Stop-Process -Id $proc.Id -ErrorAction SilentlyContinue
           Get-ChildItem shots | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
