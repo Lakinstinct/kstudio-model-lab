@@ -1,0 +1,64 @@
+name: lumawb-proof
+
+# Proves the LumaWB colour model on the Windows runner: the same web assets the app
+# loads, driven in headless Edge, with the self-test hook that runs one model on the
+# bundled photo. The job fails unless the page reports SELFTEST OK.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [labs/updater-proof]
+    paths: ['.github/workflows/lumawb-proof.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  lumawb:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Serve the site
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          $job = Start-Job -ScriptBlock {
+            Set-Location $using:PWD
+            python -m http.server 8123 --directory labs
+          }
+          Start-Sleep -Seconds 3
+          $job.Id | Out-File -Append $env:GITHUB_ENV
+          try { (Invoke-WebRequest 'http://127.0.0.1:8123/desktop.html' -UseBasicParsing -TimeoutSec 10).StatusCode } catch { throw "server did not start: $_" }
+
+      - name: Run LumaWB in headless Edge
+        shell: pwsh
+        run: |
+          $edge = @(
+            "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $edge) { throw 'Edge not found on the runner' }
+          Write-Host "edge: $edge"
+          $url = 'http://127.0.0.1:8123/desktop.html?selftest=1&model=lumawb'
+          $common = @('--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1280,900',
+                      "--user-data-dir=$PWD\edge-profile", '--virtual-time-budget=240000',
+                      '--run-all-compositor-stages-before-draw')
+          $dom = & $edge @common '--dump-dom' $url 2>&1 | Out-String
+          $dom | Out-File -Encoding utf8 shots/dom.html
+          $shot = Join-Path $PWD 'shots/lumawb.png'
+          $null = & $edge @common "--screenshot=$shot" $url 2>&1
+          $banner = [regex]::Match($dom, 'SELFTEST (OK|FAILED)[^<]*')
+          if (-not $banner.Success) { throw 'no self-test banner in the page: the run did not finish' }
+          Write-Host "BANNER: $($banner.Value)"
+          if ($banner.Value -notmatch '^SELFTEST OK') { throw "self-test failed: $($banner.Value)" }
+          $banner.Value | Out-File -Encoding utf8 shots/banner.txt
+          Get-ChildItem shots | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lumawb-proof
+          path: shots/
+          if-no-files-found: warn
