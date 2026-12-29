@@ -35,6 +35,7 @@ export const MODELS = [
     params: 'n/a',
     release: '2023',
     scene: 'real scenes: measured, fails (0.9-6.9% of the frame kept)',
+    mem: 'disk 244 KB · measured peak 240 MB in a browser tab',
     note: 'Tiny speed baseline. Coarse edges, good for a preview. On five real-scene photos it kept 0.9 to 6.9 percent of the frame opaque: two pots at best, never the hose, the hard shadow or the sky edge.',
   },
   {
@@ -52,6 +53,7 @@ export const MODELS = [
     params: '6.1M',
     release: '2022 (quantised build 2024)',
     scene: 'real scenes: measured, fails (nothing kept on 5 photos)',
+    mem: 'disk 6.6 MB · measured peak 478 MB in a browser tab',
     note: 'The browser default in KStudio. Measured here on a 2687x3356 portrait at 256 px: the head is lost entirely. The shipped build runs a different resolution, so this is evidence about this run, not a verdict on the model. On five real-scene photos it kept 0.0 percent of the frame: nothing at all.',
   },
   {
@@ -69,6 +71,7 @@ export const MODELS = [
     params: '6.1M',
     release: '2022 (fp32 build 2024)',
     scene: 'real scenes: measured, fails (0.0-1.2% kept)',
+    mem: 'disk 25.9 MB · measured peak 507 MB in a browser tab',
     note: 'Same weights unquantised. In the September tests it restored the whole subject where q8 lost it. On five real-scene photos it kept 0.0 to 1.2 percent of the frame, three small fragments at best.',
   },
   {
@@ -87,6 +90,7 @@ export const MODELS = [
     params: '44.4M',
     release: '2020',
     scene: 'real scenes: untested',
+    mem: 'disk 176 MB · peak RAM not measured',
     note: 'People-trained. Heavy for an 8 GB laptop on WASM.',
   },
   {
@@ -105,7 +109,29 @@ export const MODELS = [
     params: '44.4M',
     release: '2020',
     scene: 'real scenes: untested',
+    mem: 'disk 176 MB · peak RAM not measured',
     note: 'General saliency, not portrait-tuned. Kept because visayes ships it as its quality 3.',
+  },
+  {
+    id: 'silueta',
+    job: 'bg',
+    name: 'Silueta (U2Net slim)',
+    kind: 'onnx',
+    url: 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx',
+    side: 320,
+    norm: 'u2net',
+    post: 'sigmoid',
+    licence: 'Apache-2.0 code; weight scope unresolved',
+    licenceUrl: 'https://github.com/xuebinqin/U-2-Net',
+    author: 'xuebinqin (U-2-Net), ONNX export by danielgatis/rembg',
+    sizeLabel: '168 MB',
+    runtime: 'ONNX Runtime',
+    params: '44M',
+    release: '2020',
+    scene: 'real scenes: untested',
+    mem: 'disk 168 MB · peak RAM not measured here',
+    mem: 'disk 168 MB · peak RAM not measured',
+    note: 'The slim U2Net export that ships with rembg. Same weight-scope question as the other U2Net rows, so it is inspect-only until that is settled.',
   },
   {
     id: 'isnet',
@@ -123,6 +149,7 @@ export const MODELS = [
     params: '44.1M',
     release: '2022',
     scene: 'real scenes: untested',
+    mem: 'disk 44 MB · peak RAM not measured',
     note: 'AGPL conversion. Lab only, never in a product build.',
   },
   {
@@ -141,6 +168,7 @@ export const MODELS = [
     params: '44.4M',
     release: '2024',
     scene: 'real scenes: untested (stopped at the 105 s cap here)',
+    mem: 'disk 114.5 MB · peak RAM not measured; 1024 input, so the activations dominate',
     note: 'Desktop-browser only in KStudio. Needs WebGPU; on WASM it fails or crawls.',
   },
   {
@@ -159,6 +187,7 @@ export const MODELS = [
     params: '220.7M',
     release: '2024',
     scene: 'real scenes: untested',
+    mem: 'disk 489 MB · peak RAM not measured; 1024 input',
     note: 'Portrait-tuned BiRefNet. Big download, best hair on people.',
   },
   {
@@ -177,6 +206,7 @@ export const MODELS = [
     params: '220.7M',
     release: '2024',
     scene: 'real scenes: untested',
+    mem: 'disk 467 MB · peak RAM not measured; 1024 input',
     note: 'Full general model. The quality reference, not the daily driver.',
   },
   {
@@ -195,6 +225,7 @@ export const MODELS = [
     params: '44.1M',
     release: '2023',
     scene: 'real scenes: untested',
+    mem: 'disk 44.4 MB · peak RAM not measured',
     note: 'Non-commercial licence. Lab only, same rule as 4x-UltraSharp.',
   },
   {
@@ -213,6 +244,7 @@ export const MODELS = [
     params: '220.7M',
     release: '2024',
     scene: 'real scenes: untested',
+    mem: 'disk 349 MB · peak RAM not measured; needs the depth tensor as well',
     note: 'Bria states it is built on BiRefNet. The paid leader, open-architecture.',
   },
   {
@@ -230,6 +262,7 @@ export const MODELS = [
     params: '94.6M',
     release: '2025',
     scene: 'real scenes: untested',
+    mem: 'disk 222.9 MB · peak RAM not measured',
     note: 'The BEN2 prototype the desktop build has been chasing.',
   },
 
@@ -256,6 +289,7 @@ export const MODELS = [
     probed:
       'download 597 ms for 104 MB, session load 809 ms, inputs rgb_depth, rgb_matting, f0, f1, f2, f3, outputs coarse_alpha and edit_depth',
     scene: 'real scenes: untested (cannot run: two-stage graph)',
+    mem: 'disk 104 MB + 350 MB backbone · peak RAM not measured; two graphs resident at once',
     note: 'Their own model: a router that picks a branch per image, built on DINOv3 with Depth Anything V2 and BiRefNet inside. This is the WBGNet he tested in November, which did well on portraits and poorly on white product shots.',
   },
   {
@@ -315,6 +349,7 @@ export const MODELS = [
     params: '220.7M',
     release: '2024',
     scene: 'real scenes: untested',
+    mem: 'disk 1.04 GB · peak RAM not measured; the largest weight file in the set',
     note: 'Not withoutBG model: it is the BiRefNet general graph they bundle for comparison. Labelled plainly so it is never credited to them.',
   },
   {
@@ -373,6 +408,7 @@ export const MODELS = [
     params: '220.7M',
     release: '2025',
     scene: 'real scenes: untested',
+    mem: 'disk 492 MB fp16 · peak RAM not measured',
     note: 'Fine-tuned for illustration and anime, with open code, weights and data. Reported better than BiRefNet and close to Photoroom on cartoon edges; that is their claim, not my measurement.',
   },
   {
@@ -1011,6 +1047,7 @@ export function withMeta(m) {
   return {
     ...m,
     scene: m.scene || null,
+    mem: m.mem || null,
     needs: needsOf(m),
     licenceUrl: m.licenceUrl || LICENCE_URLS[m.licence] || null,
     author: m.author || 'see model card',

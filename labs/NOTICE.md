@@ -11,6 +11,7 @@ Generated from assets/engines/models.js by scripts/build-notice.mjs. Do not edit
 | MODNet FP32 | bg | see model card | https://huggingface.co/onnx-community/modnet-webnn | Apache-2.0 | https://www.apache.org/licenses/LICENSE-2.0 | free and open, runs here |
 | U2Net Human | bg | see model card | https://huggingface.co/jellybox/u2net-human-seg | Apache-2.0 code; weight scope unresolved | https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE | non-commercial: his testing only, never in anything that ships |
 | U2Net Full | bg | see model card | https://huggingface.co/jellybox/u2net | Apache-2.0 code; weight scope unresolved | https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE | non-commercial: his testing only, never in anything that ships |
+| Silueta (U2Net slim) | bg | xuebinqin (U-2-Net), ONNX export by danielgatis/rembg | https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx | Apache-2.0 code; weight scope unresolved | https://github.com/xuebinqin/U-2-Net | free and open, runs here |
 | ISNet general | bg | see model card | https://huggingface.co/onnx-community/ISNet-ONNX | AGPL-3.0 conversion | https://www.gnu.org/licenses/agpl-3.0.txt | non-commercial: his testing only, never in anything that ships |
 | BiRefNet-lite fp16 | bg | see model card | https://huggingface.co/onnx-community/BiRefNet_lite-ONNX | MIT | https://opensource.org/license/mit | free and open, runs here |
 | BiRefNet-portrait fp16 | bg | see model card | https://huggingface.co/onnx-community/BiRefNet-portrait-ONNX | MIT | https://opensource.org/license/mit | free and open, runs here |
@@ -116,6 +117,7 @@ To: NTU S-Lab (MatAnyone authors)
 - MODNet FP32 — see model card — Apache-2.0 — https://www.apache.org/licenses/LICENSE-2.0
 - U2Net Human — see model card — Apache-2.0 code; weight scope unresolved — https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE
 - U2Net Full — see model card — Apache-2.0 code; weight scope unresolved — https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE
+- Silueta (U2Net slim) — xuebinqin (U-2-Net), ONNX export by danielgatis/rembg — Apache-2.0 code; weight scope unresolved — https://github.com/xuebinqin/U-2-Net
 - RMBG-2.0 q8 — see model card — CC BY-NC 4.0 — https://creativecommons.org/licenses/by-nc/4.0/
 - withoutBG Open Weights (their model) — withoutBG (built with DINOv3 by Meta) — withoutBG Open Weights licence + DINOv3 + Apache-2.0 (Depth Anything V2) + MIT (BiRefNet) — https://withoutbg.com/open-model/license
 - FeyNobg (SAM3 wrapper) — feyninc — card says Apache-2.0; wraps SAM3 under the Meta SAM3 licence — https://huggingface.co/feyninc/FeyNobg
