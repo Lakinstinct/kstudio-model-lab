@@ -17,22 +17,29 @@ const IMAGENET_MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const IMAGENET_STD: [f32; 3] = [0.229, 0.224, 0.225];
 
 /// u2net, u2netp, isnet-general-use, silueta: one image in, one 1x1xHxW mask out.
+///
+/// isnet-general-use wants the half-offset input (x/255 - 0.5) and its output is
+/// already a probability, while the u2net family wants ImageNet mean/std and a
+/// min-max stretch. Measured on the runner with `--diag-model isnet`: ImageNet
+/// input gave output mean 0.047 and 1.8% of the frame over 0.5 (mean alpha 11.9,
+/// an almost empty cutout), half offset gave 0.203 and 13.8% (mean alpha 51.8).
 pub fn run_u2net(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunData, String> {
     let size: u32 = entry.input_size.unwrap_or(match entry.id.as_str() {
         "isnet" => 1024,
         _ => 320,
     });
-    run_simple_matte(entry, input, ctx, size, false, true)
+    let half_offset = entry.id.contains("isnet");
+    run_simple_matte(entry, input, ctx, size, false, !half_offset, half_offset)
 }
 
 /// MODNet: 512 shortest edge, 0.5/0.5 normalisation, matte already in 0..1.
 pub fn run_modnet(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunData, String> {
-    run_simple_matte(entry, input, ctx, entry.input_size.unwrap_or(512), false, false)
+    run_simple_matte(entry, input, ctx, entry.input_size.unwrap_or(512), false, false, false)
 }
 
 /// BiRefNet: 1024 square, ImageNet normalisation, logits out.
 pub fn run_birefnet(entry: &ModelEntry, input: &Path, ctx: &Ctx) -> Result<RunData, String> {
-    run_simple_matte(entry, input, ctx, entry.input_size.unwrap_or(1024), true, false)
+    run_simple_matte(entry, input, ctx, entry.input_size.unwrap_or(1024), true, false, false)
 }
 
 /// withoutBG open weights, the routed pipeline's matting branch:
@@ -126,6 +133,7 @@ fn run_simple_matte(
     size: u32,
     sigmoid: bool,
     minmax: bool,
+    half_offset: bool,
 ) -> Result<RunData, String> {
     let model_path = ctx.models_dir.join(&entry.files[0].name);
     // Preflight: a 1024 working size needs roughly 1.8 GB of activations on top
@@ -161,7 +169,14 @@ fn run_simple_matte(
     let src = imgutil::load_rgb(input)?;
     let (ow, oh) = src.dimensions();
     let small = imgutil::resize_rgb(&src, size, size);
-    let data = imgutil::to_nchw(&small, IMAGENET_MEAN, IMAGENET_STD);
+    // Half offset for the isnet export: it was trained on x/255 - 0.5, and the
+    // ImageNet scaling leaves its mask nearly empty (measured, see run_u2net).
+    let (mean, std) = if half_offset {
+        ([0.5f32, 0.5, 0.5], [1.0f32, 1.0, 1.0])
+    } else {
+        (IMAGENET_MEAN, IMAGENET_STD)
+    };
+    let data = imgutil::to_nchw(&small, mean, std);
     ctx.progress(&entry.id, "preprocess", 1, 1, &format!("{}x{} -> {size}x{size}", ow, oh));
 
     let name = ctx.engine.input_name(&session, 0);
@@ -205,6 +220,8 @@ fn run_simple_matte(
         output: Some(out),
         text: None,
         info: json!({"input_size": [ow, oh], "working_size": [size, size],
-                     "reduced_from": reduced_from, "mean_alpha": mean_alpha}),
+                     "reduced_from": reduced_from, "mean_alpha": mean_alpha,
+                     "normalisation": if half_offset { "half-offset" } else { "imagenet" },
+                     "output_stretch": if minmax { "min-max" } else { "as-is" }}),
     })
 }
