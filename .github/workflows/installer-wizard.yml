@@ -141,8 +141,15 @@ jobs:
           if (-not $entry) { throw 'no KStudio Labs uninstall entry: the install did not register' }
           $dir = "$($entry.InstallLocation)".Trim('"')
           Write-Host "install location from registry: $dir"
-          $exe = Join-Path $dir 'KStudio Labs.exe'
-          if (-not (Test-Path $exe)) { throw "installed exe not found at $exe" }
+          # The exe name inside the install directory is not assumed either.
+          $exe = Get-ChildItem -Path $dir -Filter '*.exe' -File -ErrorAction SilentlyContinue |
+                 Where-Object { $_.Name -notmatch '^unins' } | Select-Object -First 1
+          if (-not $exe) {
+            Get-ChildItem -Path $dir -Recurse -ErrorAction SilentlyContinue | Select-Object FullName
+            throw "no app exe found under $dir"
+          }
+          $exe = $exe.FullName
+          Write-Host "installed exe: $exe"
           $app = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 12
           $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
