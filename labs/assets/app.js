@@ -838,8 +838,8 @@ async function boot() {
   log(
     'info',
     `runtime ready: ${p.backend}; onnxruntime-web ${(await import('./engines/core.js')).ORT_VERSION}`,
-    `running ${VERSION} (${SEMVER})`,
   );
+  log('info', `running ${VERSION} (${SEMVER})`);
   setMascot('idle');
   window.__app = {
     state,

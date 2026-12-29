@@ -112,6 +112,23 @@ jobs:
           node scripts/update-manifest.mjs --installer "$($setup.FullName)" --version $ver --url "https://kstudiolabs.pages.dev/downloads/$($setup.Name)" --signature $sig --notes "KStudio Labs $ver" --out desktop\dist\update.json
           Get-Content desktop\dist\update.json
 
+      - name: Publish the manifest and the installer to our own Cloudflare Pages
+        shell: pwsh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          New-Item -ItemType Directory -Force -Path stage\downloads | Out-Null
+          Copy-Item labs\* stage\ -Recurse -Force
+          Copy-Item desktop\dist\*.exe stage\downloads\ -Force
+          Copy-Item desktop\dist\update.json stage\downloads\ -Force
+          npx --yes wrangler@3 pages deploy stage --project-name=kstudiolabs --branch=main --commit-dirty=true 2>&1 | Tee-Object -FilePath publish.log
+          $u = 'https://kstudiolabs.pages.dev/downloads/update.json'
+          Start-Sleep -Seconds 20
+          $r = Invoke-WebRequest $u -UseBasicParsing
+          if ($r.StatusCode -ne 200) { throw "update.json is not served at $u" }
+          "update.json served: $($r.StatusCode), $($r.Content.Length) bytes" | Tee-Object -FilePath publish.log -Append
+
       - name: Collect the installer, its size and hash
         shell: pwsh
         run: |

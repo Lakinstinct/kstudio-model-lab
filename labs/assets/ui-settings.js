@@ -1,3 +1,4 @@
+import { VERSION, SEMVER, UPDATE_MANIFEST } from './version.js';
 // Settings panel and the three-state theme toggle. Lucide icon paths are inlined so the app
 // works offline; Lucide is ISC licensed.
 import { settings } from './settings.js';
@@ -433,7 +434,7 @@ export async function openSettings() {
   const upd = section('Updates', 'refresh');
   const ver = document.createElement('div');
   ver.className = 'muted';
-  ver.textContent = 'current: 0.1.0';
+  ver.textContent = `current: ${VERSION}`;
   upd.appendChild(row('Version', ver, 'The desktop build reports the installer version.'));
   const updOut = document.createElement('div');
   updOut.className = 'muted';
@@ -442,14 +443,21 @@ export async function openSettings() {
       'Check now',
       async () => {
         updOut.textContent = 'checking…';
+        // The same source the app's own updater reads: the published manifest, compared with the
+        // version this build reports, never a hard-coded number.
         try {
-          const r = await fetch('./version.json', { cache: 'no-store' });
+          const r = await fetch(UPDATE_MANIFEST, { cache: 'no-store' });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const j = await r.json();
-          updOut.textContent =
-            j.version === '0.1.0' ? 'up to date' : `newer version published: ${j.version}`;
+          const target = j && j.version ? String(j.version) : '';
+          if (!target) throw new Error('manifest has no version');
+          const newer = compareSemver(target, SEMVER) > 0;
+          const plate = j.platforms && j.platforms['windows-x86_64'];
+          updOut.textContent = newer
+            ? `newer version published: ${target}${plate && plate.size ? ` · ${(plate.size / 1048576).toFixed(1)} MB` : ''}${plate && plate.sha256 ? ` · sha256 ${plate.sha256.slice(0, 16)}…` : ''}`
+            : `up to date (${VERSION})`;
         } catch (e) {
-          updOut.textContent = `no update feed reachable (${String(e.message || e)})`;
+          updOut.textContent = `could not read the update manifest (${String(e.message || e)})`;
         }
       },
       'refresh',
@@ -461,7 +469,10 @@ export async function openSettings() {
   // 9. About
   const about = section('About', 'info');
   about.appendChild(
-    row('Version', Object.assign(document.createElement('span'), { textContent: '0.1.0' })),
+    row('Version', Object.assign(document.createElement('span'), { textContent: VERSION })),
+  );
+  about.appendChild(
+    row('Build', Object.assign(document.createElement('span'), { textContent: SEMVER })),
   );
   const licLink = document.createElement('a');
   licLink.href = './NOTICE.md';
@@ -505,4 +516,15 @@ async function refreshCacheInfo(node) {
   } catch {
     node.textContent = 'cache not available in this browser';
   }
+}
+
+// 1.0.1 > 1.0.0, compared part by part so a manifest can never be read as newer by string order.
+function compareSemver(a, b) {
+  const pa = String(a).replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
+  const pb = String(b).replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
 }
