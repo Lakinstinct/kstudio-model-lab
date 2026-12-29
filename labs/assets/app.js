@@ -97,10 +97,17 @@ function refreshMascot() {
 }
 
 /* ---------- tabs ---------- */
+// A hidden module is not drawn and not run. Nothing is removed from the manifest.
+function shownJobs() {
+  const mods = settings.get().modules || {};
+  const list = JOBS.filter((j) => mods[j.id] !== false);
+  return list.length ? list : JOBS;
+}
+
 function buildTabs() {
   const nav = $('#tabs');
   nav.innerHTML = '';
-  for (const job of JOBS) {
+  for (const job of shownJobs()) {
     const b = el('button', null, job.label);
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', String(job.id === state.job));
@@ -419,6 +426,13 @@ async function runModel(model, _opts = {}) {
     refreshMascot();
     $('#clear').disabled = state.results.size === 0;
   }
+}
+
+function refreshJobs() {
+  const jobs = shownJobs();
+  if (!jobs.some((j) => j.id === state.job)) state.job = jobs[0].id;
+  buildTabs();
+  renderPanel();
 }
 
 async function runAll() {
@@ -947,6 +961,7 @@ async function boot() {
     state,
     runModel,
     saveResult,
+    refreshJobs,
     runAll,
     loadFile,
     setJob: (id) => {

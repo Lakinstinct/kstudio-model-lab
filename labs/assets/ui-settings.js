@@ -3,7 +3,7 @@ import { VERSION, SEMVER, UPDATE_MANIFEST } from './version.js';
 // works offline; Lucide is ISC licensed.
 import { settings } from './settings.js';
 import { log, pickProviders } from './engines/core.js';
-import { MODELS, withMeta } from './engines/models.js';
+import { MODELS, JOBS, withMeta } from './engines/models.js';
 import { runPreflight } from './engines/preflight.js';
 
 const ICONS = {
@@ -506,6 +506,39 @@ export async function openSettings() {
   );
   upd.appendChild(updOut);
   host.appendChild(upd);
+
+  // 8b. Modules: every job can be hidden without touching the others. Nothing is uninstalled and
+  // nothing is deleted; a hidden module simply stops appearing in the jobs list and in Run all.
+  const mods = section('Modules', 'check');
+  mods.appendChild(
+    row(
+      'Show these',
+      Object.assign(document.createElement('span'), {
+        className: 'muted',
+        textContent: 'unticked modules are hidden from the jobs list',
+      }),
+      'Hiding a module keeps its models in the manifest and keeps its results; it only stops it being shown and run.',
+    ),
+  );
+  const modState = () => settings.get().modules || {};
+  for (const job of JOBS) {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = modState()[job.id] !== false;
+    cb.onchange = () => {
+      const next = { ...modState(), [job.id]: cb.checked };
+      const shown = JOBS.filter((j) => next[j.id] !== false);
+      if (!shown.length) {
+        cb.checked = true;
+        return;
+      }
+      settings.set({ modules: next });
+      log('info', `${job.label}: ${cb.checked ? 'shown' : 'hidden'}`);
+      globalThis.__app?.refreshJobs?.();
+    };
+    mods.appendChild(row(job.label, cb, job.note));
+  }
+  host.appendChild(mods);
 
   // 9. About
   const about = section('About', 'info');

@@ -9,6 +9,7 @@ const DEFAULTS = {
   preflightOnStart: true,
   logLevel: 'info',
   logPin: '',
+  modules: {},
 };
 
 function read() {
