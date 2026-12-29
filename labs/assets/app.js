@@ -38,6 +38,15 @@ const state = {
   bench: {},
 };
 
+// Failure codes on the web side, in the same shape the desktop build uses (KSL-CRASH-####,
+// E-MDL-###). One code per failure class so a report can name it instead of quoting a paragraph.
+export function failCode(area, detail) {
+  const s = `${area}:${detail}`;
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1000;
+  return `KSL-${area.toUpperCase()}-${String(h).padStart(3, '0')}`;
+}
+
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -47,6 +56,19 @@ const el = (tag, cls, text) => {
 };
 
 /* ---------- log ---------- */
+// deb-1: every session carries a bug id and the project name, so a log pasted into a report can be
+// matched to a build and a run without asking which one it was.
+const BUG_ID = (() => {
+  const key = 'ksl-bug-id';
+  const have = sessionStorage.getItem(key);
+  if (have) return have;
+  const d = new Date().toISOString().slice(0, 10);
+  const r = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const id = `KSL-${d}-${r}`;
+  sessionStorage.setItem(key, id);
+  return id;
+})();
+export const PROJECT = 'KStudio Labs';
 const logLines = [];
 logSink.fn = (level, msg) => {
   const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
@@ -338,7 +360,16 @@ async function runModel(model, _opts = {}) {
         model.kind === 'mediapipe-face'
           ? await runMediaPipeFace(model, state.bitmap)
           : await runYunet(model, state.bitmap, onProgress);
-      if (!det.dets.length) throw new Error('no face found');
+      if (!det.dets.length) {
+        // Say what the detector saw and why this photo cannot pass, instead of a bare "no face found".
+        const bmp = state.bitmap;
+        const where = /selftest/i.test(String(state.fileName || ''))
+          ? ' The built-in self-test photo is a close-up of an ear, so this is the expected result on it, not a broken model: try a portrait.'
+          : '';
+        throw new Error(
+          `no face found in ${bmp ? `${bmp.width}x${bmp.height}` : 'this photo'} (${det.dets.length} detections).${where}`,
+        );
+      }
       const crop = passportCrop(state.bitmap, det.dets[0], state.preset);
       res = { display: crop.canvas, meta: { ...crop.meta, found: det.dets.length, ...det.meta } };
     } else if (model.job === 'colour') {
@@ -369,7 +400,9 @@ async function runModel(model, _opts = {}) {
       }`,
     );
   } catch (err) {
-    const msg = String(err && err.message ? err.message : err);
+    const raw = String(err && err.message ? err.message : err);
+    const code = failCode(model.job, raw);
+    const msg = `${code} ${raw}`;
     const ms = Math.round(performance.now() - t0);
     state.results.set(model.id, { error: msg, ms, model });
     setModelState(model, 'failed', 'var(--bad)');
@@ -908,6 +941,7 @@ async function boot() {
     `runtime ready: ${p.backend}; onnxruntime-web ${(await import('./engines/core.js')).ORT_VERSION}`,
   );
   log('info', `running ${VERSION} (${SEMVER})`);
+  log('info', `project ${PROJECT} · bug id ${BUG_ID} · log: this session, restored after a reload`);
   setMascot('idle');
   window.__app = {
     state,

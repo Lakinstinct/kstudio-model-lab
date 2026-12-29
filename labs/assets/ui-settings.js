@@ -373,13 +373,54 @@ export async function openSettings() {
       'Clearing the log asks for this four-digit PIN. Without it the Clear button refuses.',
     ),
   );
+  const bugId = () => {
+    try {
+      return sessionStorage.getItem('ksl-bug-id') || 'KSL-unknown';
+    } catch {
+      return 'KSL-unknown';
+    }
+  };
+  logs.appendChild(
+    button(
+      'Report a bug',
+      async () => {
+        const id = bugId();
+        const header = [
+          `bug id: ${id}`,
+          `project: KStudio Labs`,
+          `version: ${VERSION} (${SEMVER})`,
+          `when: ${new Date().toISOString()}`,
+          'what happened: ',
+          '',
+          '--- log ---',
+        ];
+        const body = header.concat((globalThis.__logLines || []).map((l) => l.line)).join('\n');
+        try {
+          await navigator.clipboard.writeText(body);
+          updOut.textContent = '';
+          logs.querySelector('.bugstate')?.remove();
+          const note = document.createElement('div');
+          note.className = 'muted bugstate';
+          note.textContent = `copied a bug report for ${id} — paste it into the report`;
+          logs.appendChild(note);
+        } catch {
+          const note = document.createElement('div');
+          note.className = 'muted bugstate';
+          note.textContent = `clipboard blocked; the bug id is ${id}`;
+          logs.appendChild(note);
+        }
+      },
+      'bug',
+    ),
+  );
   logs.appendChild(
     button(
       'Mail a copy',
       () => {
         const lines = (globalThis.__logLines || []).map((l) => l.line).join('\n');
+        const subject = encodeURIComponent(`KStudio Labs ${VERSION} log · ${bugId()}`);
         const body = encodeURIComponent(lines.slice(0, 1800));
-        location.href = `mailto:?subject=KStudio Labs log ${new Date().toISOString()}&body=${body}`;
+        location.href = `mailto:?subject=${subject}&body=${body}`;
       },
       'file',
     ),
