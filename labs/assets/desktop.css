@@ -1,0 +1,521 @@
+/* Desktop mode. Loaded only by desktop.html, after styles.css, so the palette, the
+   settings dialog and the cards keep the same look while the layout changes shape.
+   Nothing here reaches index.html: the web page is unchanged. */
+
+body.dt {
+  height: 100vh;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+/* ---------- top bar ---------- */
+.dtbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+}
+.dtbrand {
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dtbrand b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.dtline {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dtopen {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 10px;
+  background: var(--panel2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dtopen input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dtpath,
+.dtsaved {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 26vw;
+}
+.dtspacer {
+  flex: 1 1 auto;
+}
+.dtzoom {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dtzoom select,
+.dtfilter {
+  background: var(--panel2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 5px;
+  font: inherit;
+}
+.dtbtn {
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dtbtn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #08121c;
+  font-weight: 600;
+}
+.dtbtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- three columns ---------- */
+.dtgrid {
+  position: fixed;
+  top: 48px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr) 372px;
+  overflow: hidden;
+}
+.dtleft,
+.dtright {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.dtleft {
+  border-right: 1px solid var(--line);
+}
+.dtright {
+  border-left: 1px solid var(--line);
+}
+.dtsechead {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* jobs list with counts */
+.dtjobs {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px;
+  max-height: 32vh;
+  overflow: auto;
+}
+.dtjobs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--ink2);
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+}
+.dtjobs button:hover {
+  background: var(--panel2);
+}
+.dtjobs button[aria-selected='true'] {
+  background: var(--sel);
+  color: var(--ink);
+}
+.dtcount {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* filter chips */
+.dtfilters {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.chip {
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.chip.on {
+  background: var(--panel2);
+  color: var(--ink);
+  border-color: var(--hoverline);
+}
+.dthidden {
+  display: none;
+}
+
+.dtrowhead {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 4px;
+}
+.dtrowhead span:first-child {
+  font-weight: 600;
+}
+.dtrowhead .muted {
+  font-size: 11.5px;
+}
+
+/* model rows */
+.models.dtmodels {
+  display: block;
+}
+.dtmodels {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 0 6px 6px;
+}
+.dtmodels .model {
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 6px;
+  padding: 7px 8px;
+  margin: 0 0 2px;
+  background: none;
+  cursor: pointer;
+}
+.dtmodels .model:hover {
+  background: var(--panel2);
+}
+.dtmodels .model.sel {
+  border-color: var(--selline);
+  background: var(--sel);
+}
+.dtmodels .row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dtmodels .name {
+  font-weight: 600;
+}
+.dtmodels .facts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dtmodels .tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+/* one plain line about what it is best for; the rest folds away in the row */
+.dtmodels .best {
+  font-size: 11.5px;
+  color: var(--ink3);
+  margin-top: 3px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+.dtmodels .need,
+.dtmodels .scene,
+.dtmodels .fit,
+.dtmodels .note,
+.dtmodels .memline,
+.dtmodels .licence,
+.dtmodels .bar,
+.dtmodels .state,
+.dtmodels .dtrowactions {
+  font-size: 11px;
+  color: var(--muted);
+}
+/* a row carries the name, the facts and one plain line; the rest opens with the row */
+.dtmodels .need,
+.dtmodels .scene,
+.dtmodels .fit,
+.dtmodels .note,
+.dtmodels .memline,
+.dtmodels .bar,
+.dtmodels .model > .muted,
+.dtmodels .liclink,
+.dtmodels .forcelabel,
+.dtmodels .perm,
+.dtmodels .err,
+.dtmodels .state {
+  display: none;
+}
+.dtmodels button.run {
+  display: none;
+}
+.dtleftfoot {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+}
+.dtleftfoot button {
+  font: inherit;
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--ink2);
+  cursor: pointer;
+}
+
+/* ---------- stage ---------- */
+.dtstage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--stage);
+  overflow: auto;
+}
+.dtpanes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--line);
+  min-height: 260px;
+}
+.dtpane {
+  margin: 0;
+  background: var(--stage2);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dtpane figcaption {
+  padding: 6px 10px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.dtpane .origpane,
+.dtpane .results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.dtpane .origpane img,
+.dtpane .results canvas,
+.dtpane .results img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.dtpane .results .tile {
+  width: 100%;
+}
+/* run detail: model facts for the row you picked, then the 100% strip */
+.dtfactbox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 6px 0 8px;
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+.dtfactbox .dtfactname {
+  font-weight: 600;
+  color: var(--ink);
+}
+.dtfactbox .dtfact {
+  font-family: var(--mono);
+  color: var(--muted);
+}
+.dtfactbox .dtfactbest {
+  flex-basis: 100%;
+  color: var(--ink2);
+}
+.dtfactbox .dtfactfit {
+  flex-basis: 100%;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+.dtfactbox button.run {
+  margin-left: auto;
+}
+.dtpane .results .tile {
+  margin: 0;
+}
+.dtpane .results .tile .thead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  padding: 0 0 4px;
+}
+.dtgrid > * {
+  min-width: 0;
+}
+.dtstage .detail {
+  border-top: 1px solid var(--line);
+  padding: 8px 10px;
+}
+.dtstage .detail h3,
+.dtstage .detail .detailhead h3 {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+.dtstage .splitwrap {
+  display: none;
+}
+.dtstage .notes {
+  display: none;
+}
+.dtjobrec {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+  max-height: 4.4em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.dtloghead #logstate {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+
+/* ---------- log ---------- */
+.dtloghead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.dtfilter {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+}
+.dtfollow {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dtloglines {
+  flex: 1 1 auto;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.dtloglines li {
+  padding: 1px 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.dtlogfoot {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- preflight gate ---------- */
+.dtpf {
+  position: fixed;
+  inset: 48px 0 0 0;
+  z-index: 40;
+  overflow: auto;
+  padding: 18px 22px;
+  background: var(--bg);
+  display: block;
+}
+.dtpf[hidden] {
+  display: none;
+}
+
+/* the settings dialog keeps its own look from styles.css */
+
+/* narrower windows: keep three columns, give the stage the room back */
+@media (max-width: 1200px) {
+  .dtgrid {
+    grid-template-columns: 240px minmax(0, 1fr) 316px;
+  }
+  .dtline,
+  .dtsaved {
+    display: none;
+  }
+  .dtloglines {
+    font-size: 10.5px;
+  }
+}

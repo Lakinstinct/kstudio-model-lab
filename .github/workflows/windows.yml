@@ -29,9 +29,9 @@ jobs:
       - name: Make the packaged app self-test on launch
         shell: pwsh
         run: |
-          $p = 'labs/index.html'
+          $p = 'labs/desktop.html'
           $html = Get-Content $p -Raw
-          $inject = '<script>if(!location.search){location.replace("index.html?selftest=1&model=mediapipe-selfie")}</script>'
+          $inject = '<script>if(!location.search){location.replace("desktop.html?selftest=1&model=mediapipe-selfie")}</script>'
           if ($html -notmatch 'selftest=1') { $html = $html -replace '</head>', "$inject</head>" }
           Set-Content $p $html -NoNewline
 

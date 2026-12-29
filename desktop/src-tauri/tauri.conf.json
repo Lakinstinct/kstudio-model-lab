@@ -12,8 +12,9 @@
         "title": "KStudio Labs",
         "width": 1280,
         "height": 900,
-        "minWidth": 900,
-        "minHeight": 600
+        "minWidth": 960,
+        "minHeight": 620,
+        "url": "desktop.html"
       }
     ],
     "security": {
