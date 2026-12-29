@@ -45,6 +45,16 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo build --release
 
+
+      - name: Native CPU path - prove U2Net human and ISNet general
+        working-directory: core
+        shell: pwsh
+        run: |
+          $threads = [Environment]::ProcessorCount
+          New-Item -ItemType Directory -Force -Path ..\models, ..\out | Out-Null
+          cargo run --release --bin kslab-bench -- --models ..\models --out ..\out --photo ..\labs\assets\selftest-photo.jpg --models-list u2net,isnet --threads $threads 2>&1 | Tee-Object -FilePath ..\out\native-cpu.log
+          if (-not (Select-String -Path ..\out\native-cpu.log -Pattern '"ok":true' -Quiet)) { throw "no model ran natively" }
+
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
