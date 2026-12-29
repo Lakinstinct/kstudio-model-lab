@@ -1081,7 +1081,20 @@ async function selftest() {
     const res = await fetch('./assets/selftest-photo.jpg');
     const blob = await res.blob();
     await loadFile(new File([blob], 'selftest-photo.jpg', { type: 'image/jpeg' }));
-    const m = modelsFor(state.job).find((x) => x.id === modelId) || modelsFor('bg')[0];
+    // The model can live in another job: find the job that has it and switch to it,
+    // otherwise a colour model would silently fall back to the background one.
+    let m = modelsFor(state.job).find((x) => x.id === modelId);
+    if (!m) {
+      for (const j of JOBS) {
+        const hit = modelsFor(j.id).find((x) => x.id === modelId);
+        if (hit) {
+          window.__app.setJob(j.id);
+          m = hit;
+          break;
+        }
+      }
+    }
+    if (!m) m = modelsFor('bg')[0];
     await runModel(m);
     const r = state.results.get(m.id);
     banner.textContent =
