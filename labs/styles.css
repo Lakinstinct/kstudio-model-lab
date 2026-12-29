@@ -1,0 +1,9 @@
+.preflight{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:1rem 1.1rem;margin:1rem 1.2rem}
+.preflight h2{display:flex;gap:.6rem;align-items:center;margin-bottom:.3rem}
+.pflist{list-style:none;padding:0;margin:.8rem 0;display:grid;gap:.5rem}
+.pflist li{border-left:3px solid var(--line);padding:.3rem .6rem;background:var(--panel2);border-radius:6px}
+.pflist li.pf-pass{border-left-color:var(--ok)}
+.pflist li.pf-warn{border-left-color:var(--warn)}
+.pflist li.pf-fail{border-left-color:var(--bad)}
+.pfhead{display:flex;gap:.5rem;align-items:center}
+.pfaactions{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}

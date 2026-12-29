@@ -1,0 +1,220 @@
+// White balance and tone: three classical algorithms, one learned model.
+import { getSession, canvasOf, log } from './core.js';
+
+function getData(bitmap) {
+  const c = canvasOf(bitmap.width, bitmap.height);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0);
+  return { c, ctx, img: ctx.getImageData(0, 0, c.width, c.height) };
+}
+
+function applyGains(img, gains) {
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = Math.max(0, Math.min(255, d[i] * gains[0]));
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] * gains[1]));
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] * gains[2]));
+  }
+}
+
+function greyWorld(bitmap) {
+  const { c, ctx, img } = getData(bitmap);
+  const d = img.data;
+  let r = 0,
+    g = 0,
+    b = 0;
+  const n = d.length / 4;
+  for (let i = 0; i < d.length; i += 4) {
+    r += d[i];
+    g += d[i + 1];
+    b += d[i + 2];
+  }
+  r /= n;
+  g /= n;
+  b /= n;
+  const avg = (r + g + b) / 3;
+  applyGains(img, [avg / (r || 1), avg / (g || 1), avg / (b || 1)]);
+  ctx.putImageData(img, 0, 0);
+  return { display: c, meta: { gains: [r, g, b].map((v) => +(avg / (v || 1)).toFixed(3)) } };
+}
+
+function whitePatch(bitmap) {
+  const { c, ctx, img } = getData(bitmap);
+  const d = img.data;
+  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  for (let i = 0; i < d.length; i += 4) {
+    hist[0][d[i]]++;
+    hist[1][d[i + 1]]++;
+    hist[2][d[i + 2]]++;
+  }
+  const pct = (h) => {
+    const total = h.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    for (let v = 255; v >= 0; v--) {
+      acc += h[v];
+      if (acc >= total * 0.01) return v || 1;
+    }
+    return 255;
+  };
+  const mr = pct(hist[0]),
+    mg = pct(hist[1]),
+    mb = pct(hist[2]);
+  const target = Math.max(mr, mg, mb);
+  applyGains(img, [target / mr, target / mg, target / mb]);
+  ctx.putImageData(img, 0, 0);
+  return { display: c, meta: { white: [mr, mg, mb] } };
+}
+
+function clahe(bitmap, tiles = 8, clip = 2.5) {
+  const { c, ctx, img } = getData(bitmap);
+  const d = img.data;
+  const W = c.width,
+    H = c.height;
+  const lum = new Float32Array(W * H);
+  for (let i = 0, p = 0; i < d.length; i += 4, p++)
+    lum[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  const maps = [];
+  const tw = Math.ceil(W / tiles),
+    th = Math.ceil(H / tiles);
+  for (let ty = 0; ty < tiles; ty++) {
+    for (let tx = 0; tx < tiles; tx++) {
+      const hist = new Uint32Array(256);
+      let count = 0;
+      for (let y = ty * th; y < Math.min(H, (ty + 1) * th); y++) {
+        for (let x = tx * tw; x < Math.min(W, (tx + 1) * tw); x++) {
+          hist[Math.min(255, Math.max(0, lum[y * W + x] | 0))]++;
+          count++;
+        }
+      }
+      const limit = Math.max(1, Math.floor((clip * count) / 256));
+      let excess = 0;
+      for (let i = 0; i < 256; i++)
+        if (hist[i] > limit) {
+          excess += hist[i] - limit;
+          hist[i] = limit;
+        }
+      const add = Math.floor(excess / 256);
+      for (let i = 0; i < 256; i++) hist[i] += add;
+      const map = new Uint8Array(256);
+      let acc = 0;
+      for (let i = 0; i < 256; i++) {
+        acc += hist[i];
+        map[i] = Math.min(255, Math.round((acc / count) * 255));
+      }
+      maps.push(map);
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const tx = Math.min(tiles - 1, Math.floor(x / tw)),
+        ty = Math.min(tiles - 1, Math.floor(y / th));
+      const v = lum[y * W + x] | 0;
+      const nv = maps[ty * tiles + tx][Math.min(255, Math.max(0, v))];
+      const p = (y * W + x) * 4;
+      const scale = v > 0 ? nv / v : 1;
+      d[p] = Math.min(255, d[p] * scale);
+      d[p + 1] = Math.min(255, d[p + 1] * scale);
+      d[p + 2] = Math.min(255, d[p + 2] * scale);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return { display: c, meta: { tiles, clip } };
+}
+
+function autoTone(bitmap) {
+  const { c, ctx, img } = getData(bitmap);
+  const d = img.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4)
+    hist[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])]++;
+  const total = d.length / 4;
+  let lo = 0,
+    hi = 255,
+    acc = 0;
+  for (let i = 0; i < 256; i++) {
+    acc += hist[i];
+    if (acc > total * 0.005) {
+      lo = i;
+      break;
+    }
+  }
+  acc = 0;
+  for (let i = 255; i >= 0; i--) {
+    acc += hist[i];
+    if (acc > total * 0.005) {
+      hi = i;
+      break;
+    }
+  }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = Math.max(0, Math.min(255, ((d[i] - lo) / span) * 255));
+    d[i + 1] = Math.max(0, Math.min(255, ((d[i + 1] - lo) / span) * 255));
+    d[i + 2] = Math.max(0, Math.min(255, ((d[i + 2] - lo) / span) * 255));
+  }
+  ctx.putImageData(img, 0, 0);
+  return { display: c, meta: { lo, hi } };
+}
+
+export async function runLumaWB(model, bitmap, onProgress) {
+  const { session, ort } = await getSession(model, onProgress);
+  const side = 256;
+  const small = canvasOf(side, side);
+  const sctx = small.getContext('2d', { willReadFrequently: true });
+  sctx.drawImage(bitmap, 0, 0, side, side);
+  const sd = sctx.getImageData(0, 0, side, side).data;
+  const n = side * side;
+  const t = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) {
+    t[i] = sd[i * 4] / 255;
+    t[n + i] = sd[i * 4 + 1] / 255;
+    t[2 * n + i] = sd[i * 4 + 2] / 255;
+  }
+  const res = await session.run({
+    [session.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, side, side]),
+  });
+  const o = res[session.outputNames[0]];
+  if (o.dims.length !== 4 || o.dims[1] !== 3)
+    throw new Error(`unexpected LumaWB output shape ${o.dims.join('x')}`);
+  const oh = o.dims[2],
+    ow = o.dims[3];
+  const ch = ow * oh;
+  let gr = 0,
+    gg = 0,
+    gb = 0,
+    ir = 0,
+    ig = 0,
+    ib = 0;
+  for (let i = 0; i < ch; i++) {
+    gr += o.data[i];
+    gg += o.data[ch + i];
+    gb += o.data[2 * ch + i];
+    ir += t[i];
+    ig += t[n + i];
+    ib += t[2 * n + i];
+  }
+  const gains = [gr / (ir || 1), gg / (ig || 1), gb / (ib || 1)];
+  const { c, ctx, img } = getData(bitmap);
+  applyGains(
+    img,
+    gains.map((g) => Math.max(0.5, Math.min(2, g))),
+  );
+  ctx.putImageData(img, 0, 0);
+  log('info', `lumawb gains ${gains.map((g) => g.toFixed(2)).join(' / ')}`);
+  return { display: c, meta: { gains: gains.map((g) => +g.toFixed(3)), out: `${ow}x${oh}` } };
+}
+
+export async function runColour(model, bitmap, onProgress) {
+  switch (model.id) {
+    case 'grey-world':
+      return greyWorld(bitmap);
+    case 'white-patch':
+      return whitePatch(bitmap);
+    case 'clahe':
+      return clahe(bitmap);
+    case 'lumawb':
+      return runLumaWB(model, bitmap, onProgress);
+    default:
+      return autoTone(bitmap);
+  }
+}

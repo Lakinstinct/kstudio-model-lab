@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><title>seg test</title></head>
+<body style="background:#111;color:#eee;font:13px monospace">
+<div id="out"></div>
+<script type="module">
+import { runSeg } from './assets/engines/seg.js';
+import { logSink } from './assets/engines/core.js';
+window.logs = [];
+logSink.fn = (lvl, msg) => { window.logs.push(lvl + ' ' + msg); };
+window.testSeg = async function (model, bg) {
+  const res = await fetch('./testdata/portrait.jpg');
+  const bmp = await createImageBitmap(await res.blob());
+  const t0 = performance.now();
+  const r = await runSeg(model, bmp, { bg: bg || 'checker' });
+  const ms = Math.round(performance.now() - t0);
+  // alpha stats
+  const ctx = r.alpha.getContext('2d');
+  const d = ctx.getImageData(0, 0, r.alpha.width, r.alpha.height).data;
+  let sum = 0, opaque = 0, clear = 0;
+  for (let i = 3; i < d.length; i += 4) { sum += d[i]; if (d[i] > 200) opaque++; else if (d[i] < 30) clear++; }
+  const n = d.length / 4;
+  const host = document.getElementById('out');
+  host.innerHTML = '';
+  const c = r.display;
+  c.style.maxWidth = '640px';
+  host.appendChild(c);
+  return { ms, w: r.alpha.width, h: r.alpha.height, meanAlpha: +(sum / n).toFixed(1), opaquePct: +(100 * opaque / n).toFixed(1), clearPct: +(100 * clear / n).toFixed(1) };
+};
+window.ready = true;
+</script></body></html>
