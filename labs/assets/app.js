@@ -1064,10 +1064,19 @@ async function selftest() {
   const modelId = params.get('model') || 'mediapipe-selfie';
   const banner = document.createElement('div');
   banner.id = 'selftest';
+  // The desktop layout is fixed-position (bar at top 0, grid under it), so a fixed banner
+  // would sit on top of the toolbar. Publish the banner height as a CSS variable and let the
+  // bar and the grid start below it: the bar keeps its own row and nothing is clipped under it.
   banner.style.cssText =
     'position:fixed;left:0;right:0;top:0;z-index:99;background:#1d3a55;color:#e8eaed;padding:8px 12px;font:13px ui-monospace,monospace';
   banner.textContent = `selftest: loading ${modelId}`;
   document.body.appendChild(banner);
+  const publishBannerHeight = () => {
+    document.body.style.setProperty('--selftest-h', `${banner.offsetHeight}px`);
+  };
+  publishBannerHeight();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(publishBannerHeight).observe(banner);
+  window.addEventListener('resize', publishBannerHeight);
   try {
     const res = await fetch('./assets/selftest-photo.jpg');
     const blob = await res.blob();

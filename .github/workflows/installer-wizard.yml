@@ -47,6 +47,9 @@ jobs:
           public class Win32 {
             [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
           }
           "@
           # Hide this step's console so it does not sit behind the wizard in the shots.
@@ -80,6 +83,13 @@ jobs:
             if ($slug.Length -gt 44) { $slug = $slug.Substring(0, 44).Trim('-') }
             return $slug
           }
+          function WindowRect([int]$procId) {
+            $h = (Get-Process -Id $procId -ErrorAction SilentlyContinue).MainWindowHandle
+            if (-not $h -or $h -eq [IntPtr]::Zero) { return $null }
+            $r = New-Object Win32+RECT
+            if (-not [Win32]::GetWindowRect($h, [ref]$r)) { return $null }
+            return @{ Left = $r.Left; Top = $r.Top; Width = ($r.Right - $r.Left); Height = ($r.Bottom - $r.Top) }
+          }
           function Shot([string]$label, [int]$procId) {
             $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
             $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
@@ -101,12 +111,24 @@ jobs:
             if ($script:seen.ContainsKey($name)) { $name = "$name-b" }
             $script:seen[$name] = $true
             $path = Join-Path $PWD "shots/$name.png"
-            $bmp2 = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
-            $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
-            $g2.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp2.Size)
-            $bmp2.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-            $g2.Dispose(); $bmp2.Dispose()
-            Write-Host "saved $path"
+            $full = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+            $g2 = [System.Drawing.Graphics]::FromImage($full)
+            $g2.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $full.Size)
+            $g2.Dispose()
+            # Crop to the wizard window itself: the capture then contains the wizard and
+            # nothing else, whatever else is on the desktop.
+            $wr = WindowRect $procId
+            if ($wr -and $wr.Width -gt 200 -and $wr.Height -gt 150) {
+              $crop = New-Object System.Drawing.Rectangle 0, 0, $wr.Width, $wr.Height
+              $piece = $full.Clone($crop, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+              $piece.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+              $piece.Dispose()
+              Write-Host "saved $path (cropped to the window $($wr.Width)x$($wr.Height))"
+            } else {
+              $full.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+              Write-Host "saved $path (full screen: window rect not available)"
+            }
+            $full.Dispose()
           }
 
           $ws = New-Object -ComObject WScript.Shell
@@ -150,14 +172,29 @@ jobs:
           }
           $exe = $exe.FullName
           Write-Host "installed exe: $exe"
+          # The window opens at its configured default (1280x900). Do not maximise it.
           $app = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 12
-          $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+          Start-Sleep -Seconds 14
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Win32b {
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+          "@
+          $h = (Get-Process -Id $app.Id).MainWindowHandle
+          $r = New-Object Win32b+RECT
+          $null = [Win32b]::GetWindowRect($h, [ref]$r)
+          $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
+          Write-Host "app window: ${w}x${ht} at $($r.Left),$($r.Top)"
+          $bmp = New-Object System.Drawing.Bitmap $w, $ht
           $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
+          $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
           $bmp.Save((Join-Path $PWD 'shots/06-installed-window.png'), [System.Drawing.Imaging.ImageFormat]::Png)
           $g.Dispose(); $bmp.Dispose()
+          if ($w -lt 900) { Write-Warning "window is narrower than the default 1280: the runner screen is only $($env:GITHUB_ACTIONS)" }
           "APP_PID=$($app.Id)" | Out-File -Append $env:GITHUB_ENV
           Write-Host "app started, title: $((Get-Process -Id $app.Id).MainWindowTitle)"
 
