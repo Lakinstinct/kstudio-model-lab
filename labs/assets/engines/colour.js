@@ -188,7 +188,9 @@ async function runLumaWBAt(session, ort, bitmap, side) {
     [session.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, side, side]),
   });
   const o = res[session.outputNames[0]];
-  if (o.dims.length !== 4 || o.dims[1] !== 3)
+  // Two shapes are legitimate for this export family: an image [1,3,H,W] and the
+  // 42 Camera Raw settings [1,42]. Anything else is a different model file.
+  if (!(o.dims.length === 2 && o.dims[1] === 42) && (o.dims.length !== 4 || o.dims[1] !== 3))
     throw new Error(`unexpected LumaWB output shape ${o.dims.join('x')}`);
   return { o, t, n, side };
 }
