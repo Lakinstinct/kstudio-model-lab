@@ -1,102 +1,97 @@
-# KStudio Model Lab
+<p align="center">
+  <img src="docs/screenshots/desktop-mode-v1.0.png" alt="KStudio Labs desktop mode: jobs, original and result, and the model log" width="820">
+</p>
 
-A native Windows test harness for the local models KStudio is considering. It runs
-every candidate on your own photo, offline, on CPU, and shows the result next to the
-original at 100 percent. It is not a product: it is the bench where you decide which
-model earns a place in KStudio.
+# KStudio Labs
 
-- Tauri 2 shell, React + TypeScript + Vite (rolldown, oxc transform) + Tailwind frontend.
-- Rust core with ONNX Runtime (`ort`), CPU execution provider only.
-- Every model is loaded per run and dropped after it, so one model cannot leak memory
-  into the next.
-- Nothing is uploaded, there is no telemetry, no account and no network call once the
-  model files are on disk.
+**Run 70 local models on your own photo, offline, and see the result beside the original at 100%.**
+One tab per job: background removal, hair matting, upscale, face crop, colour, cleanup, vectorize, OCR.
+Nothing is uploaded, there is no account, no telemetry, and no network call once a model's files are on disk.
 
-## Jobs and models
+| | |
+| --- | --- |
+| ![Preflight](docs/screenshots/preflight-v1.0.png) | **Preflight before anything runs.** Manifest integrity, licence gate, runtime, sources, files and cache are measured on every start, and the app says what failed instead of continuing silently. |
+| **Pick for this machine.** Every job gets a pick with the reason, a runner-up and what to avoid, measured against the hardware in front of you. | **Real numbers, not a spec sheet.** A realistic run on a real photo records load time, run time, the working resolution the model actually used and peak memory, then names the tier that number earned. |
 
-| Job | Models in the manifest | Licence |
-| --- | --- | --- |
-| Background removal | U2Net-p, U2Net human, ISNet general, Silueta, MODNet, BiRefNet lite | Apache-2.0, MIT |
-| Matting | MODNet alpha, BiRefNet lite alpha | Apache-2.0, MIT |
-| Upscale | Real-ESRGAN x4plus (tiled) | BSD-3-Clause |
-| Face crop | YuNet + passport auto-crop | MIT |
-| Colour | Grey-world white balance + percentile stretch (no model) | n/a |
-| Cleanup | LaMa, MI-GAN (mask from a box you drag on the photo) | Apache-2.0, MIT |
-| Vectorize | VTracer (compiled in, nothing to download) | MIT |
-| OCR | PP-OCRv4 detection + recognition | Apache-2.0 |
+## What it is for
 
-Nothing paid and nothing cloud-only is in the manifest. RMBG-1.4 and RMBG-2.0 are
-excluded on their licences, and 4x-UltraSharp is not in the manifest because its
-CC BY-NC-SA licence forbids commercial use; if it is added later it stays test-only
-and must never ship inside a build.
+Choosing models is guesswork until you run them on your own photo. KStudio Labs is that bench: every
+candidate from the research is in the manifest, each with its licence, its size, what it is best for and
+why, and each runs locally so the comparison is honest.
 
-Models are **not** bundled. On first use each file is downloaded from the URL in
-`models/manifest.json`, hashed while it streams, and only moved into place when the
-SHA-256 matches. A failed download leaves no partial file and each file can be retried
-on its own.
+- **70 models across 8 jobs**, none filtered out by size. A model that will not fit this machine refuses
+  with the number it needs and the number this machine has, and offers *Try anyway*.
+- **Licence-clean by construction.** Every row carries a licence name and a link; the licence texts ship
+  in `labs/licences/`, one `NOTICE.md` covers them, and CI fails a row that has no licence or notice line.
+- **Preflight gates the UI** on every start, and preflight recommends a model per job for this machine.
+- **A benchmark that is a real run**: a 2000x2500 portrait and a 2000x1125 landscape, per-model load,
+  run, peak memory and working resolution, kept per machine with a re-run per model.
+- **Desktop mode** for the Windows app: jobs with counts, filter chips, model rows, original and result
+  side by side, run detail with the model's facts, and a filterable log with a follow toggle.
+- **An updater that verifies before it installs.** Tauri's own updater checks on open, on window focus
+  and every fifteen minutes as a safety net; a newer version offers *Now* or *Later*, and *Later* applies
+  when the app is idle. Every update is signature-checked against a keypair we generate; no paid
+  certificate is involved.
 
-## Licences
+## Updates
 
-Every manifest row carries its licence name, a link to the licence text, a credit line and a
-`needs` field: `open`, `non_commercial`, `gated`, `paid`, `too_heavy` or `runner_pending`.
-The full texts ship in `licences/`, `NOTICE` lists every model with its author, source and
-terms in one place, and `tools/check_licences.py` fails CI when a row has no licence, no link,
-no credit or no NOTICE line. The model detail panel renders the credit and licence, so an
-attribution-required model shows it where the result is seen. Permission drafts for BEN2 and
-Surya are in `licences/PERMISSIONS-PENDING.md`.
-
-## Logs
-
-Monarch-style: one JSON object per line, timestamped, always with an error code, written
-to `model-lab.log` in the app data folder and streamed to the log panel as it happens, so
-the panel and the file always agree.
-
-```
-{"ts":"2026-12-29T03:46:40.120+05:30","lvl":"info","evt":"model.run","code":"OK-000",
- "run":"...","model":"u2netp","job":"bg_removal","load_ms":42,"run_ms":288,
- "total_ms":819,"peak_mb":342,"cpu_ms":1040,"outcome":"ok"}
-```
-
-Codes are stable and searchable: `DWN-3xx` download, `MDL-1xx` model load and preflight,
-`RUN-2xx` inference, `POST-2xx` postprocess, `IO-4xx` file work. A model that cannot run
-on this machine reports the measured reason (for example `E-MDL-120` with the free memory
-it found) instead of being greyed out or taking the app down.
-
-## Build
-
-CI builds it on a Windows runner: `.github/workflows/windows.yml` runs oxlint, oxfmt, the
-frontend build, the core tests and `tauri build`, then attaches the NSIS installer to a
-release when the branch starts with `v`. The installer is unsigned: Windows will warn.
-
-Locally, for the core only:
-
-```
-cd core && cargo test --release
-cargo run --release --bin kslab-bench -- --models ./models --out ./out --photo ./photo.jpg --job bg_removal
-```
-
-`kslab-bench` runs exactly the same runners as the window, which is how the numbers in the
-report were produced on a machine with no display.
-
-## Measured here (2 vCPU, no GPU, 2 GB RAM)
-
-| Model | load | run | peak |
-| --- | --- | --- | --- |
-| U2Net-p | 42 ms | 288 ms | 342 MB |
-| U2Net | 387 ms | 686 ms | 780 MB |
-| Silueta | 61 ms | 811 ms | 780 MB |
-| MODNet | 36 ms | 248 ms | 780 MB |
-| YuNet + crop | 8 ms | 105 ms | 88 MB |
-| Colour | - | 194 ms | 780 MB |
-
-BiRefNet lite refuses at 1024 on this box: `E-MDL-120`, 1683 MB free against 1800 MB
-needed. On a 16 GB machine it should load; the number is the model's, not the app's.
+- Current version: **V1.0** (`1.0.0`), one source: `labs/assets/version.js`.
+- Release page: https://github.com/Lakinstinct/kstudio-model-lab/releases/tag/v1.0.0 — installer, install
+  log and the installed app's own window screenshot.
+- Update manifest: https://kstudiolabs-updates.pages.dev/update.json — version, size, sha256 and signature.
+  Releases live on their own host; the lab site is not part of the release path.
+- **V1.0 is the last manual install.** The copy installed before it had no updater in it, and no build can
+  add one to an app that is already on disk. From V1.0 onward the app updates itself.
 
 ## Layout
 
+What ships, in the order you meet it:
+
 ```
-core/        Rust inference core: manifest, downloads, ONNX sessions, runners, log, bench
-src-tauri/   Tauri 2 shell: commands, events, paths, log sink
-ui/          React frontend: job tabs, model list, canvases, log panel
-models/      manifest.json (URLs, sizes, SHA-256, licences)
+labs/                 the lab itself: static HTML + vanilla ES modules, no bundler
+  index.html          the web page, unchanged layout
+  desktop.html        desktop mode, loaded only by the Tauri window
+  assets/             engines (models.js manifest, per-job runners), preflight, recommend,
+                      bench, session, updater, settings, viewer, styles
+  licences/ NOTICE.md licence texts and the one notice that covers them
+desktop/src-tauri/    the Windows app: Tauri 2 shell, window config, updater plugin
+installer/            the retired Inno script, kept for history; NSIS is the deliverable
+core/                 the native bench binary (Rust, ONNX Runtime, CPU) used to prove models
+                      on a machine with no display, and its diag mode
+models/               the native manifest used by that binary
+docs/                 UPDATER.md, PREFLIGHT-COMPAT.md, NATIVE-INFERENCE.md, screenshots
+scripts/              check-licences.mjs, update-manifest.mjs
+tests/                version consistency and manifest tests, run by CI before any build
+.github/workflows/    windows-build (NSIS + signed release), updater-proof (V1.0 to V1.0.1)
 ```
+
+## Build
+
+```powershell
+cd desktop/src-tauri
+npx "@tauri-apps/cli@2" build --bundles nsis
+```
+
+CI does the same on `windows-latest`, signs the bundle with the key in the vault, installs it, launches
+it, runs a model and screenshots the window. The updater proof builds two versions and updates one with
+the other.
+
+## Tests
+
+```bash
+node tests/version.test.mjs
+node tests/manifest.test.mjs
+```
+
+Both run in CI before anything is built, so a failure fails the build. They cover the version being one
+string everywhere, and the manifest's size, hash, absolute url and the guard against republishing a
+version with different bytes.
+
+## Rules
+
+`RULES-APPLIED.md` lists every rule id from the audit with pass, fail or unscored, and where each is
+satisfied. Nothing unreadable is claimed as passing.
+
+---
+
+© 2026 Lakshan I R
