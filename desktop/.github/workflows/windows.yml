@@ -34,10 +34,14 @@ jobs:
       - name: Build the installer
         working-directory: desktop
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\kstudio-labs.iss'
-      - name: Launch the app and capture the window
+      - name: Install the Inno build silently, launch it, capture the window
         shell: pwsh
         run: |
-          $exe = 'desktop\src-tauri\target\release\kstudio-labs.exe'
+          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
+          Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe'
+          if (-not (Test-Path $exe)) { $exe = Join-Path $env:ProgramFiles 'KStudio Labs\kstudio-labs.exe' }
+          "installed exe: $exe" | Tee-Object -FilePath out\install-log.txt
           $proc = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 45
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -50,10 +54,13 @@ jobs:
           "window title: " + $proc.MainWindowTitle | Out-File out\window-title.txt
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
       - name: Collect artefacts
+        shell: pwsh
         run: |
-          mkdir out
-          copy desktop\src-tauri\target\release\kstudio-labs.exe out\KStudio-Labs-0.1.0-portable.exe
-          copy desktop\dist\KStudio-Labs-0.1.0-setup.exe out\KStudio-Labs-0.1.0-setup.exe
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName "out\$($setup.Name)"
+          $hash = Get-FileHash $setup.FullName -Algorithm SHA256
+          "artifact: $($setup.Name) size: $($setup.Length) bytes sha256: $($hash.Hash)" | Tee-Object -FilePath out\artifact.txt
       - uses: actions/upload-artifact@v4
         with:
           name: kstudio-labs-windows
