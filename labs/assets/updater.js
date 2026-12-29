@@ -12,8 +12,31 @@ const FIFTEEN_MIN = 15 * 60 * 1000;
 let pending = null;
 let busy = false;
 
+// The window has no bundler, so the plugin's JS package is not loaded. Tauri's own IPC is the
+// documented surface underneath it: check, then download_and_install by rid. That is what the
+// package does, verbatim (plugin-updater dist-js: 'plugin:updater|check' and
+// 'plugin:updater|download_and_install').
+function core() {
+  return globalThis.__TAURI__ && globalThis.__TAURI__.core;
+}
+
 function tauriUpdater() {
-  return globalThis.__TAURI__ && globalThis.__TAURI__.updater;
+  return core();
+}
+
+async function remoteCheck() {
+  const c = core();
+  if (!c || typeof c.invoke !== 'function') return null;
+  const md = await c.invoke('plugin:updater|check', {});
+  return md ? { version: md.version, body: md.body, rid: md.rid } : null;
+}
+
+async function remoteInstall(update) {
+  const c = core();
+  const Channel = c.Channel;
+  const onEvent = typeof Channel === 'function' ? new Channel() : undefined;
+  if (onEvent) onEvent.onmessage = (e) => log('info', `update: ${e.event}${e.data && e.data.chunkLength ? ` ${e.data.chunkLength} bytes` : ''}`);
+  await c.invoke('plugin:updater|download_and_install', { rid: update.rid, onEvent });
 }
 
 function bar() {
@@ -54,7 +77,7 @@ async function apply(update) {
   try {
     // The plugin downloads, verifies the signature against the baked-in public key, runs the
     // installer, and restarts the app. Saved work is untouched: nothing here writes user data.
-    await update.downloadAndInstall();
+    await remoteInstall(update);
   } catch (e) {
     busy = false;
     show(`update failed: ${String(e.message || e)}`, [['Dismiss', hide]]);
@@ -70,7 +93,7 @@ async function check(why) {
     return;
   }
   try {
-    const update = await api.check();
+    const update = await remoteCheck();
     log('info', update ? `update available: ${update.version}` : `update check: up to date (${VERSION})`);
     if (!update) {
       if (why === 'manual') show(`up to date (${VERSION})`, [['Dismiss', hide]]);
