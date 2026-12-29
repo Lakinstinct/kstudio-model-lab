@@ -11,8 +11,7 @@ use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-fn arg(name: &str) -> Option<String> {
-    let args: Vec<String> = std::env::args().collect();
+fn arg(name: &str) -> Option<String> {    let args: Vec<String> = std::env::args().collect();
     let mut i = 0;
     while i < args.len() {
         if args[i] == name {
@@ -57,6 +56,11 @@ fn main() {
             }
             Err(e) => println!("LOAD FAILED {e}"),
         }
+        return;
+    }
+
+    if let Some(id) = arg("--diag-model") {
+        diag(&engine, &manifest, &models_dir, &id, &arg("--photo").expect("--photo is required"));
         return;
     }
 
@@ -143,4 +147,107 @@ fn main() {
         "results": results,
     });
     println!("SUMMARY {}", summary);
+}
+
+/// Read a model's real outputs instead of assuming them: names, dtypes, and for
+/// every f32 output the range and how much of it is positive. Then the mean alpha
+/// the photo would get under each normalisation the runners use, so the right one
+/// is chosen from numbers rather than guessed. This is how the ISNet row was fixed:
+/// its output is logits, and min-max alone left the mask almost empty.
+fn diag(engine: &Engine, manifest: &Manifest, models_dir: &PathBuf, id: &str, photo: &str) {
+    const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
+    const STD: [f32; 3] = [0.229, 0.224, 0.225];
+    let Some(entry) = manifest.get(id) else {
+        println!("DIAG {id}: unknown model");
+        return;
+    };
+    if entry.files.is_empty() {
+        println!("DIAG {id}: no model file");
+        return;
+    }
+    let path = models_dir.join(&entry.files[0].name);
+    println!("DIAG {id}: {}", path.display());
+    let mut session = match engine.load(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            println!("DIAG {id}: LOAD FAILED {e}");
+            return;
+        }
+    };
+    for o in session.inputs() {
+        println!("  IN  {} {:?}", o.name(), o.dtype());
+    }
+    let out_names: Vec<String> = session.outputs().iter().map(|o| o.name().to_string()).collect();
+    for (i, n) in out_names.iter().enumerate() {
+        println!("  OUT [{i}] {n} {:?}", session.outputs()[i].dtype());
+    }
+    let size = entry.input_size.unwrap_or(if id.contains("isnet") { 1024 } else { 320 });
+    let src = match kscore::imgutil::load_rgb(std::path::Path::new(photo)) {
+        Ok(s) => s,
+        Err(e) => {
+            println!("DIAG {id}: photo failed {e}");
+            return;
+        }
+    };
+    let (ow, oh) = src.dimensions();
+    let small = kscore::imgutil::resize_rgb(&src, size, size);
+    let data = kscore::imgutil::to_nchw(&small, MEAN, STD);
+    let name = engine.input_name(&session, 0);
+    let t = match kscore::engine::tensor([1, 3, size as i64, size as i64], data) {
+        Ok(t) => t,
+        Err(e) => {
+            println!("DIAG {id}: tensor {e}");
+            return;
+        }
+    };
+    let outs = match kscore::engine::run_named(&mut session, &name, t) {
+        Ok(o) => o,
+        Err(e) => {
+            println!("DIAG {id}: run failed {e}");
+            return;
+        }
+    };
+    let mut per_output: Vec<(String, Vec<f32>)> = Vec::new();
+    for (i, oname) in out_names.iter().enumerate() {
+        match kscore::engine::output_f32(&outs, i) {
+            Ok(d) => {
+                let n = d.len();
+                let (mut lo, mut hi, mut sum, mut pos) = (f32::INFINITY, f32::NEG_INFINITY, 0f64, 0usize);
+                for x in d.iter() {
+                    lo = lo.min(*x);
+                    hi = hi.max(*x);
+                    sum += *x as f64;
+                    if *x > 0.0 {
+                        pos += 1;
+                    }
+                }
+                println!(
+                    "  OUTPUT[{i}] {oname} n={n} min={lo:.4} max={hi:.4} mean={:.4} >0: {:.1}%",
+                    sum / n.max(1) as f64,
+                    100.0 * pos as f64 / n.max(1) as f64
+                );
+                per_output.push((oname.clone(), d));
+            }
+            Err(e) => println!("  OUTPUT[{i}] {oname} not f32: {e}"),
+        }
+    }
+    drop(outs);
+    if let Some((oname, raw)) = per_output.first() {
+        println!("  first output {oname}: {} values, photo {ow}x{oh}, working {size}x{size}", raw.len());
+        for (label, sig, mm) in [
+            ("sigmoid off, min-max on", false, true),
+            ("sigmoid on, min-max off", true, false),
+            ("sigmoid on, min-max on", true, true),
+            ("sigmoid off, min-max off", false, false),
+        ] {
+            let mask = kscore::imgutil::mask_from_output(raw, size, size, sig, mm);
+            let total: u64 = mask.pixels().map(|p| p[0] as u64).sum();
+            let mean_alpha = total as f64 / (size as f64 * size as f64);
+            let bright = mask.pixels().filter(|p| p[0] > 127).count() as f64;
+            println!(
+                "  {label}: mean alpha {mean_alpha:.1}, subject {:.1}% of frame",
+                100.0 * bright / (size as f64 * size as f64)
+            );
+        }
+    }
 }

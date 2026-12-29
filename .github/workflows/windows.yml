@@ -55,6 +55,15 @@ jobs:
           cargo run --release --bin kslab-bench -- --models ..\models --out ..\out --photo ..\labs\assets\selftest-photo.jpg --models-list u2net,isnet --threads $threads 2>&1 | Tee-Object -FilePath ..\out\native-cpu.log
           if (-not (Select-String -Path ..\out\native-cpu.log -Pattern '"ok":true' -Quiet)) { throw "no model ran natively" }
 
+      - name: Native diag - read ISNet general's real outputs
+        working-directory: core
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $threads = [Environment]::ProcessorCount
+          cargo run --release --bin kslab-bench -- --models ..\models --out ..\out --photo ..\labs\assets\selftest-photo.jpg --diag-model isnet --threads $threads 2>&1 | Tee-Object -FilePath ..\out\native-diag.log
+          Get-Content ..\out\native-diag.log
+
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
