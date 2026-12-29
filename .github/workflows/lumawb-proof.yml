@@ -29,7 +29,6 @@ jobs:
             python -m http.server 8123 --directory labs
           }
           Start-Sleep -Seconds 3
-          $job.Id | Out-File -Append $env:GITHUB_ENV
           try { (Invoke-WebRequest 'http://127.0.0.1:8123/desktop.html' -UseBasicParsing -TimeoutSec 10).StatusCode } catch { throw "server did not start: $_" }
 
       - name: Run LumaWB in headless Edge
