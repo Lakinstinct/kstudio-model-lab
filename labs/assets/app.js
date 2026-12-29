@@ -1,5 +1,6 @@
 import { JOBS, modelsFor, NEEDS_LABEL } from './engines/models.js';
 import { runPreflight, canRun as checkCanRun } from './engines/preflight.js';
+import { readHardware, recommendAll } from './recommend.js';
 import { settings } from './settings.js';
 import { applyTheme, cycleTheme, openSettings, icon } from './ui-settings.js';
 import { viewer, attachLoupe, renderSplit, setBefore } from './viewer.js';
@@ -27,6 +28,8 @@ const state = {
   bestSort: false,
   preflight: null,
   forceFit: new Set(),
+  hw: null,
+  recs: null,
 };
 
 const $ = (s) => document.querySelector(s);
@@ -86,6 +89,7 @@ function buildTabs() {
 
 /* ---------- panel ---------- */
 function renderPanel() {
+  renderJobRec();
   const job = JOBS.find((j) => j.id === state.job);
   $('#jobtitle').textContent = job.label;
   $('#jobnote').textContent = job.note;
@@ -501,6 +505,21 @@ function setSplit(on) {
   renderSplitView();
 }
 
+function renderJobRec() {
+  const box = $('#jobrec');
+  if (!box) return;
+  const r = state.recs && state.recs[state.job];
+  box.innerHTML = '';
+  if (!r || !r.pick) return;
+  const line = el('div', 'recline', '');
+  line.appendChild(el('b', null, 'Pick here: '));
+  line.appendChild(el('span', 'pick', r.pick.name));
+  line.appendChild(el('span', 'muted', ` — ${r.why}`));
+  box.appendChild(line);
+  if (r.runnerUp) box.appendChild(el('div', 'muted', `runner-up: ${r.runnerUp.m.name} — ${r.runnerUp.why}`));
+  if (r.avoid) box.appendChild(el('div', 'muted', `avoid on this machine: ${r.avoid.m.name} — ${r.avoid.why}`));
+}
+
 function renderSplitView() {
   const host = $('#split');
   if (!host) return;
@@ -878,8 +897,8 @@ async function selftest() {
 }
 
 async function preflightGate() {
-  const list = $('#pf-list');
-  list.innerHTML = '';
+  const pfList = $('#pf-list');
+  pfList.innerHTML = '';
   const summary = $('#pf-summary');
   const cont = $('#pf-continue');
   const note = $('#pf-note');
@@ -905,8 +924,52 @@ async function preflightGate() {
     li.appendChild(head);
     li.appendChild(el('div', 'muted', r.detail));
     for (const p of r.problems || []) li.appendChild(el('div', 'err', p));
-    list.appendChild(li);
+    pfList.appendChild(li);
   }
+  // Hardware-aware advice, not just pass or warn.
+  try {
+    state.hw = await readHardware();
+    state.recs = recommendAll(state.hw, report);
+    const box = $('#pf-recs');
+    if (box) {
+      box.innerHTML = '';
+      box.appendChild(el('h3', null, 'Recommended on this machine'));
+      box.appendChild(
+        el(
+          'p',
+          'muted',
+          `${state.hw.cores} cores · ${state.hw.memMB ? state.hw.memMB + ' MB reported' : 'memory not reported'} · gpu: ${state.hw.gpu || 'none'} (${state.hw.gpuKind}) · ${state.hw.os} · ${state.hw.cpu}`,
+        ),
+      );
+      const list = el('ul', 'reclist', '');
+      for (const job of Object.keys(state.recs)) {
+        const r = state.recs[job];
+        if (!r.pick) {
+          const li = el('li', null, '');
+          li.appendChild(el('b', null, `${r.label}: `));
+          li.appendChild(el('span', 'muted', r.why));
+          list.appendChild(li);
+          continue;
+        }
+        const li = el('li', null, '');
+        li.appendChild(el('b', null, `${r.label}: `));
+        li.appendChild(el('span', 'pick', r.pick.name));
+        li.appendChild(el('span', 'muted', ` — ${r.why}`));
+        if (r.runnerUp) li.appendChild(el('div', 'muted', `runner-up: ${r.runnerUp.m.name}, ${r.runnerUp.why}`));
+        if (r.avoid) li.appendChild(el('div', 'muted', `avoid here: ${r.avoid.m.name}, ${r.avoid.why}`));
+        list.appendChild(li);
+      }
+      box.appendChild(list);
+    }
+    const line = Object.values(state.recs)
+      .filter((r) => r.pick)
+      .map((r) => `${r.job}=${r.pick.id}`)
+      .join(' ');
+    log('info', `recommendation for this machine (${state.hw.cores} cores, ${state.hw.memMB} MB, gpu ${state.hw.gpu || 'none'}): ${line}`);
+  } catch (e) {
+    log('warn', `recommendation skipped: ${String(e.message || e)}`);
+  }
+
   const pass = report.ok;
   summary.textContent = pass
     ? `pass · ${report.results.length} checks`

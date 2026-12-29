@@ -884,3 +884,33 @@ select {
   font: 11px var(--mono);
   color: var(--muted);
 }
+.pfrecs {
+  margin: 0.8rem 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel2);
+}
+.pfrecs h3 {
+  font-size: 0.95rem;
+  margin-bottom: 0.3rem;
+}
+.reclist {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.86rem;
+}
+.reclist li {
+  margin-bottom: 0.35rem;
+}
+.reclist .pick,
+.jobrec .pick {
+  color: var(--accent);
+  font-weight: 600;
+}
+.jobrec {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  border-left: 2px solid var(--selline);
+  padding-left: 0.55rem;
+}

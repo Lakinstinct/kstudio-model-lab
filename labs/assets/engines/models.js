@@ -129,7 +129,6 @@ export const MODELS = [
     params: '44M',
     release: '2020',
     scene: 'real scenes: untested',
-    mem: 'disk 168 MB · peak RAM not measured here',
     mem: 'disk 42.1 MB · peak RAM not measured',
     note: 'The slim U2Net export that ships with rembg. Same weight-scope question as the other U2Net rows, so it is inspect-only until that is settled.',
   },
