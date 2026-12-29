@@ -1,6 +1,7 @@
-import { JOBS, modelsFor, NEEDS_LABEL } from './engines/models.js';
+import { JOBS, MODELS, modelsFor, NEEDS_LABEL } from './engines/models.js';
 import { runPreflight, canRun as checkCanRun } from './engines/preflight.js';
 import { readHardware, recommendAll } from './recommend.js';
+import { probeBackends, loadFor, mergeResult, tierOf, failedIds, BENCH_PHOTOS } from './bench.js';
 import { settings } from './settings.js';
 import { applyTheme, cycleTheme, openSettings, icon } from './ui-settings.js';
 import { viewer, attachLoupe, renderSplit, setBefore } from './viewer.js';
@@ -30,6 +31,8 @@ const state = {
   forceFit: new Set(),
   hw: null,
   recs: null,
+  backend: null,
+  bench: {},
 };
 
 const $ = (s) => document.querySelector(s);
@@ -865,6 +868,74 @@ async function boot() {
   window.__appReady = true;
 }
 
+// Measure: a realistic run per model on a real photo, stored per machine. Load time, run time, the
+// working resolution the model actually used, and a JS heap peak (the browser cannot read RSS), then
+// a tier that names the number that earned it. One model can be re-run on its own.
+async function loadBenchPhoto(which = 'portrait') {
+  const photo = BENCH_PHOTOS[which] || BENCH_PHOTOS.portrait;
+  const r = await fetch(photo.path);
+  const blob = await r.blob();
+  await loadFile(new File([blob], `bench-${which}.jpg`, { type: 'image/jpeg' }));
+  return photo;
+}
+
+export async function measureModel(id, which = 'portrait') {
+  const m = modelsFor(state.job).concat(MODELS).find((x) => x.id === id);
+  if (!m) return { id, ok: false, error: 'not in the manifest' };
+  const gate = checkCanRun(m, state.preflight);
+  if (!gate.ok) return { id, ok: false, error: gate.why, tier: 'cannot run' };
+  const photo = await loadBenchPhoto(which);
+  const t0 = performance.now();
+  try {
+    await runModel(m, { bench: true });
+    const ms = Math.round(performance.now() - t0);
+    const res = state.results.get(m.id) || {};
+    const meta = res.meta || {};
+    const working = meta.side || (meta.working_size && meta.working_size.join('x')) || 'unknown';
+    const heap = performance.memory
+      ? Math.round(performance.memory.usedJSHeapSize / 1048576)
+      : null;
+    const tier = tierOf(ms);
+    const rec = {
+      id,
+      ms,
+      tier: tier.label,
+      because: tier.because,
+      working,
+      photo: photo.size,
+      backend: meta.backend || meta.provider || 'unknown',
+      heapMB: heap,
+      at: new Date().toISOString(),
+      ok: true,
+    };
+    state.bench = mergeResult(state.hw, rec);
+    log(
+      'ok',
+      `measured ${m.name} on ${photo.size}: ${ms} ms, working size ${working}, ${tier.label} (${tier.because})`,
+    );
+    return rec;
+  } catch (e) {
+    const rec = {
+      id,
+      ms: 0,
+      tier: 'cannot run',
+      because: String(e.message || e),
+      at: new Date().toISOString(),
+      ok: false,
+      error: String(e.message || e),
+    };
+    state.bench = mergeResult(state.hw, rec);
+    log('err', `measure failed for ${m.name}: ${rec.error}`);
+    return rec;
+  }
+}
+
+async function measureAll(only) {
+  const ids = only || modelsFor(state.job).map((m) => m.id);
+  for (const id of ids) await measureModel(id);
+  preflightGate();
+}
+
 // Self-test hook for the desktop build: ?selftest=1&model=modnet-q8 runs one model on a bundled
 // photo and puts the result on screen, so a screenshot of the window is the proof.
 async function selftest() {
@@ -929,7 +1000,13 @@ async function preflightGate() {
   // Hardware-aware advice, not just pass or warn.
   try {
     state.hw = await readHardware();
-    state.recs = recommendAll(state.hw, report);
+    state.backend = await probeBackends();
+    state.bench = loadFor(state.hw);
+    log(
+      state.backend.backend === 'webgpu' ? 'ok' : 'warn',
+      `backend probe: ${state.backend.backend} (${state.backend.code}) ${state.backend.detail}`,
+    );
+    state.recs = recommendAll(state.hw, report, state.bench);
     const box = $('#pf-recs');
     if (box) {
       box.innerHTML = '';
@@ -960,6 +1037,55 @@ async function preflightGate() {
         list.appendChild(li);
       }
       box.appendChild(list);
+      const meas = el('div', 'measbox', '');
+      meas.appendChild(el('h3', null, 'Measured on this machine'));
+      meas.appendChild(
+        el(
+          'p',
+          'muted',
+          state.backend
+            ? `backend: ${state.backend.backend} · ${state.backend.code} · ${state.backend.detail}`
+            : 'backend: not probed',
+        ),
+      );
+      const results = Object.values(state.bench || {});
+      if (!results.length) {
+        meas.appendChild(
+          el('p', 'muted', 'No model timed yet. Measure runs one small real pass per model and keeps the number for this machine.'),
+        );
+      } else {
+        const ul = el('ul', 'reclist', '');
+        for (const r of results) {
+          const li = el('li', null, '');
+          li.appendChild(el('b', null, `${r.id}: `));
+          li.appendChild(
+            el(
+              'span',
+              r.ok ? 'pick' : 'err',
+              r.ok
+                ? `${r.ms} ms · ${r.tier} · worked at ${r.working} · ${r.backend}${r.heapMB ? ` · heap ${r.heapMB} MB` : ''}`
+                : `cannot run: ${r.error || 'unknown'}`,
+            ),
+          );
+          const again = el('button', 'small rerun', 're-run');
+          again.onclick = () => measureModel(r.id).then(() => preflightGate());
+          li.appendChild(again);
+          ul.appendChild(li);
+        }
+        meas.appendChild(ul);
+      }
+      const bar = el('div', 'measbar', '');
+      const runBtn = el('button', 'small', 'Measure every runnable model');
+      runBtn.onclick = () => measureAll();
+      bar.appendChild(runBtn);
+      const failed = failedIds(state.bench || {});
+      if (failed.length) {
+        const retry = el('button', 'small', `Retry the ${failed.length} that failed`);
+        retry.onclick = () => measureAll(failed);
+        bar.appendChild(retry);
+      }
+      meas.appendChild(bar);
+      box.appendChild(meas);
     }
     const line = Object.values(state.recs)
       .filter((r) => r.pick)
@@ -1020,6 +1146,7 @@ boot().then(() => {
     showLab();
   }
   if (params.has('selftest')) selftest();
+  globalThis.__kslMeasure = measureModel;
   installCrashCapture();
   installVersionTaps();
 });
@@ -1074,6 +1201,7 @@ function installVersionTaps() {
     last = now;
     if (taps >= 8) {
       taps = 0;
+      globalThis.__kslAdminPrompt = true;
       globalThis.__kslAdminPrompt = true;
       log('warn', 'admin mode requested: eight taps on the version');
       hint('Admin mode: open Settings, a Developer section is waiting', 2600);

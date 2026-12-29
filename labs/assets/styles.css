@@ -914,3 +914,14 @@ select {
   border-left: 2px solid var(--selline);
   padding-left: 0.55rem;
 }
+.measbox {
+  margin-top: 0.7rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.measbar {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}

@@ -82,7 +82,7 @@ function timingOf(m) {
   return t[2] === 's' ? Math.round(v * 1000) : Math.round(v);
 }
 
-export function recommendFor(job, hw, preflight) {
+export function recommendFor(job, hw, preflight, bench) {
   const rows = modelsFor(job).map(withMeta).filter((m) => canRun(m, preflight).ok);
   if (!rows.length)
     return {
@@ -96,9 +96,11 @@ export function recommendFor(job, hw, preflight) {
   const scored = rows.map((m) => {
     const n = needOf(m);
     const fits = !hw.memMB || n.mb <= hw.memMB * 0.75;
-    return { m, ...n, fits, timing: timingOf(m) };
+    const measuredHere = bench && bench[m.id] && bench[m.id].ok ? bench[m.id] : null;
+    return { m, ...n, fits, timing: measuredHere ? measuredHere.ms : timingOf(m), measuredHere };
   });
   const fit = scored.filter((s) => s.fits).toSorted((a, b) => {
+    if (Boolean(a.measuredHere) !== Boolean(b.measuredHere)) return a.measuredHere ? -1 : 1;
     if (a.measured !== b.measured) return a.measured ? -1 : 1;
     if (a.timing && b.timing && a.timing !== b.timing) return a.timing - b.timing;
     return a.mb - b.mb;
@@ -111,7 +113,8 @@ export function recommendFor(job, hw, preflight) {
   const pickWhy = [];
   if (pickRow.measured) pickWhy.push(`measured at ${pickRow.mb} MB peak`);
   else pickWhy.push(`needs about ${pickRow.mb} MB, estimated from its weight size`);
-  if (pickRow.timing) pickWhy.push(`ran in ${pickRow.timing} ms here`);
+  if (pickRow.measuredHere) pickWhy.push(`timed on this machine at ${pickRow.timing} ms (${pickRow.measuredHere.tier})`);
+  else if (pickRow.timing) pickWhy.push(`ran in ${pickRow.timing} ms here`);
   if (hw.memMB) pickWhy.push(`this machine reports ${hw.memMB} MB`);
   const honest = !fit.length
     ? 'nothing measured fits this machine, so this is the smallest one; the good ones need more memory or a discrete GPU'
@@ -129,8 +132,8 @@ export function recommendFor(job, hw, preflight) {
   };
 }
 
-export function recommendAll(hw, preflight) {
+export function recommendAll(hw, preflight, bench) {
   const out = {};
-  for (const job of JOBS) out[job.id] = recommendFor(job.id, hw, preflight);
+  for (const job of JOBS) out[job.id] = recommendFor(job.id, hw, preflight, bench);
   return out;
 }
