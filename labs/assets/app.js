@@ -1113,6 +1113,9 @@ async function preflightGate() {
       `backend probe: ${state.backend.backend} (${state.backend.code}) ${state.backend.detail}`,
     );
     state.recs = recommendAll(state.hw, report, state.bench);
+    // the per-job line under the job list is drawn before the recommendation exists, so draw it
+    // again the moment it does
+    renderJobRec();
     const box = $('#pf-recs');
     if (box) {
       box.innerHTML = '';

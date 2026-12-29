@@ -18,3 +18,18 @@ Unscored means the rules file could not be read, and nothing about it is claimed
 | tec-3 | his call | The web page is plain JavaScript while his rule asks for React/TypeScript/Vite. Main is asking him; nothing is claimed either way. |
 | windows-applications (unreadable rules file) | unscored | The file could not be read, so no claim is made about it, in either direction. |
 | the other unreadable rules files | unscored | Same: unread, unscored, not claimed. |
+
+## Persona defects (from the six-persona usability run)
+
+| Defect | State | Evidence |
+| --- | --- | --- |
+| 1 Continue below the fold | pass | Pinned to the bottom of the preflight panel; measured visible at 1280x900, 1366x768, 1280x800 and 1024x700. |
+| 2 No save or export | pass | Save on every result and in the desktop run detail; PNG 400x300 RGBA (188,449 bytes) and WebP at 0.8 (23,076 bytes) both written from the app with the format and quality from Settings. |
+| 3 Reload loses the run | pass | Photo, results and log tail restored across a reload; an interrupted run writes "interrupted run restored: ... was still running when the window closed at ...". |
+| 4 Try anyway unreachable in desktop mode | pass | The desktop stylesheet no longer hides `.forcelabel`, `.state` or `.err`. |
+| 5 LumaWB dimension error | unproven | Input size now comes from the model's declared shape with 448/256/512 fallbacks and the size used is logged; the browser run cannot finish inside my test window (5 MB weight download), so it is not claimed. |
+| 6 Colour and Vectorize had no runnable model | pass | A pin is only required when a file is downloaded, so code-only models are no longer blocked: ImageTracer ran in 262 ms (paths=2308, colours=16, 532,340 bytes) and the recommendation now reads `vector=imagetracer`, `colour=grey-world`. 26 of the 28 downloadable models are pinned; `rmbg20` and `withoutbg-backbone` are not, and both are gated or excluded on licence. |
+| 7 "about 0 MB" | pass | A model with no memory figure reports unknown with the reason instead of zero. |
+| 8 Face crop fails on the self-test photo | pass | The detector is right: the photo is a close-up of an ear. The message now says "no face found in 400x300 (0 detections). The built-in self-test photo is a close-up of an ear, so this is the expected result on it, not a broken model: try a portrait." |
+| 9 Tab labels and tooltips | pass | Tabs announce "Hair matting, 7 models"; the five filter chips carry tooltips. |
+| per-job recommendation missing in desktop mode | pass | The line was drawn before the recommendation existed; it is now drawn again when the recommendation arrives ("Pick here: MediaPipe Selfie Segmenter — ..."). |
