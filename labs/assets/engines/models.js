@@ -35,7 +35,7 @@ export const MODELS = [
     params: 'n/a',
     release: '2023',
     scene: 'real scenes: measured, fails (0.9-6.9% of the frame kept)',
-    note: 'Tiny speed baseline. Coarse edges, good for a preview. On five real terrace photos it kept 0.9 to 6.9 percent of the frame opaque: two pots at best, never the hose, the hard shadow or the sky edge.',
+    note: 'Tiny speed baseline. Coarse edges, good for a preview. On five real-scene photos it kept 0.9 to 6.9 percent of the frame opaque: two pots at best, never the hose, the hard shadow or the sky edge.',
   },
   {
     id: 'modnet-q8',
@@ -52,7 +52,7 @@ export const MODELS = [
     params: '6.1M',
     release: '2022 (quantised build 2024)',
     scene: 'real scenes: measured, fails (nothing kept on 5 photos)',
-    note: 'The browser default in KStudio. Measured here on a 2687x3356 portrait at 256 px: the head is lost entirely. The shipped build runs a different resolution, so this is evidence about this run, not a verdict on the model. On five real terrace photos it kept 0.0 percent of the frame: nothing at all.',
+    note: 'The browser default in KStudio. Measured here on a 2687x3356 portrait at 256 px: the head is lost entirely. The shipped build runs a different resolution, so this is evidence about this run, not a verdict on the model. On five real-scene photos it kept 0.0 percent of the frame: nothing at all.',
   },
   {
     id: 'modnet-fp32',
@@ -69,7 +69,7 @@ export const MODELS = [
     params: '6.1M',
     release: '2022 (fp32 build 2024)',
     scene: 'real scenes: measured, fails (0.0-1.2% kept)',
-    note: 'Same weights unquantised. In the September tests it restored the whole subject where q8 lost it. On five real terrace photos it kept 0.0 to 1.2 percent of the frame, three small fragments at best.',
+    note: 'Same weights unquantised. In the September tests it restored the whole subject where q8 lost it. On five real-scene photos it kept 0.0 to 1.2 percent of the frame, three small fragments at best.',
   },
   {
     id: 'u2net-human',
