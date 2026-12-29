@@ -72,8 +72,10 @@ jobs:
           }
           function Slug([string]$t) {
             if (-not $t) { return '' }
-            $first = ($t -split '\|')[0].Trim()
-            if ($first.Length -lt 6) { $first = $t.Substring(0, [Math]::Min(60, $t.Length)) }
+            $parts = ($t -split '\|') | ForEach-Object { $_.Trim() } |
+                     Where-Object { $_ -and $_ -notmatch 'Nullsoft Install System' -and $_.Length -ge 6 }
+            $first = @($parts)[0]
+            if (-not $first) { return '' }
             $slug = ($first.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
             if ($slug.Length -gt 44) { $slug = $slug.Substring(0, 44).Trim('-') }
             return $slug
@@ -137,7 +139,7 @@ jobs:
                    ForEach-Object { Get-ItemProperty $_.PSPath } |
                    Where-Object { $_.DisplayName -like 'KStudio Labs*' } | Select-Object -First 1
           if (-not $entry) { throw 'no KStudio Labs uninstall entry: the install did not register' }
-          $dir = $entry.InstallLocation
+          $dir = "$($entry.InstallLocation)".Trim('"')
           Write-Host "install location from registry: $dir"
           $exe = Join-Path $dir 'KStudio Labs.exe'
           if (-not (Test-Path $exe)) { throw "installed exe not found at $exe" }
