@@ -7,7 +7,9 @@ import { applyTheme, cycleTheme, openSettings, icon } from './ui-settings.js';
 import { viewer, attachLoupe, renderSplit, setBefore } from './viewer.js';
 import { logSink, log, fmtBytes } from './engines/core.js';
 
-export const VERSION = 'V1.01';
+import { VERSION, SEMVER } from './version.js';
+import { startUpdater } from './updater.js';
+export { VERSION };
 import { runSeg } from './engines/seg.js';
 import { runUpscale } from './engines/upscale.js';
 import { runYunet, runMediaPipeFace, passportCrop } from './engines/face.js';
@@ -836,6 +838,7 @@ async function boot() {
   log(
     'info',
     `runtime ready: ${p.backend}; onnxruntime-web ${(await import('./engines/core.js')).ORT_VERSION}`,
+    `running ${VERSION} (${SEMVER})`,
   );
   setMascot('idle');
   window.__app = {
@@ -1147,6 +1150,7 @@ boot().then(() => {
   }
   if (params.has('selftest')) selftest();
   globalThis.__kslMeasure = measureModel;
+  startUpdater();
   installCrashCapture();
   installVersionTaps();
 });

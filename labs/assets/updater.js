@@ -1,0 +1,106 @@
+// The app's own updater, on Tauri's official plugin. It checks when the window opens, when the
+// window regains focus, and every fifteen minutes as a safety net. A newer version offers Now or
+// Later; Later is applied when the app is idle. Nothing is installed without the signature in the
+// manifest matching the public key baked into the app.
+import { VERSION } from './version.js';
+import { settings } from './settings.js';
+
+const FIFTEEN_MIN = 15 * 60 * 1000;
+let pending = null;
+let busy = false;
+
+function tauriUpdater() {
+  return globalThis.__TAURI__ && globalThis.__TAURI__.updater;
+}
+
+function bar() {
+  let el = document.getElementById('updbar');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'updbar';
+  el.className = 'updbar';
+  el.hidden = true;
+  document.body.appendChild(el);
+  return el;
+}
+
+function show(text, actions) {
+  const el = bar();
+  el.textContent = '';
+  const msg = document.createElement('span');
+  msg.textContent = text;
+  el.appendChild(msg);
+  for (const [label, fn] of actions) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = fn;
+    el.appendChild(b);
+  }
+  el.hidden = false;
+}
+
+function hide() {
+  const el = bar();
+  if (el) el.hidden = true;
+}
+
+async function apply(update) {
+  if (busy) return;
+  busy = true;
+  show(`installing ${update.version}…`, []);
+  try {
+    // The plugin downloads, verifies the signature against the baked-in public key, runs the
+    // installer, and restarts the app. Saved work is untouched: nothing here writes user data.
+    await update.downloadAndInstall();
+  } catch (e) {
+    busy = false;
+    show(`update failed: ${String(e.message || e)}`, [['Dismiss', hide]]);
+  }
+}
+
+async function check(why) {
+  const api = tauriUpdater();
+  if (!api) return;
+  try {
+    const update = await api.check();
+    if (!update) {
+      if (why === 'manual') show(`up to date (${VERSION})`, [['Dismiss', hide]]);
+      return;
+    }
+    pending = update;
+    const notes = update.body ? ` — ${String(update.body).slice(0, 120)}` : '';
+    show(`${VERSION} → ${update.version}${notes}`, [
+      ['Now', () => apply(update)],
+      [
+        'Later',
+        () => {
+          settings.set({ updateLaterAt: new Date().toISOString() });
+          hide();
+        },
+      ],
+    ]);
+  } catch (e) {
+    if (why === 'manual') show(`could not check: ${String(e.message || e)}`, [['Dismiss', hide]]);
+  }
+}
+
+function applyWhenIdle() {
+  const later = settings.get().updateLaterAt;
+  if (!later || !pending) return;
+  // idle means: no model running and the window is not focused on work
+  const running = document.querySelectorAll('#models button.run:disabled').length > 0;
+  if (!running) apply(pending);
+}
+
+export function startUpdater() {
+  if (!tauriUpdater()) return;
+  check('open');
+  globalThis.addEventListener('focus', () => check('focus'));
+  setInterval(() => {
+    check('timer');
+    applyWhenIdle();
+  }, FIFTEEN_MIN);
+  setInterval(applyWhenIdle, 30 * 1000);
+}
+
+export { check as checkForUpdate };
