@@ -22,14 +22,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download the released installer
+      - name: Download the installer built from this commit
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          New-Item -ItemType Directory -Force -Path shots | Out-Null
-          gh release download v1.0.0 --pattern '*-setup.exe' --dir . --clobber
-          $exe = (Get-ChildItem -Filter '*-setup.exe' | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force -Path shots, built | Out-Null
+          # The release asset is an older build. Install the installer this branch just
+          # built, so the screenshots show the code in this commit, not the last release.
+          $run = gh run list --workflow=windows.yml --branch=${{ github.ref_name }} --status=success --limit 1 --json databaseId --jq '.[0].databaseId'
+          if (-not $run) { throw 'no successful windows-build run on this branch to install' }
+          Write-Host "using build from run $run"
+          gh run download $run --name kstudio-labs-windows-inno --dir built
+          $exe = (Get-ChildItem -Path built -Recurse -Filter '*-setup.exe' | Select-Object -First 1).FullName
+          if (-not $exe) { throw 'the build artifact has no setup exe' }
           "INSTALLER=$exe" | Out-File -Append $env:GITHUB_ENV
           Get-FileHash $exe -Algorithm SHA256 | Format-List
 
