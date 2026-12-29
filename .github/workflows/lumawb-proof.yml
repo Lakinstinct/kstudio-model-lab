@@ -47,16 +47,26 @@ jobs:
           $env:LIMIT_MS = '300000'
           node tools/ci/lumawb.mjs
           if ($LASTEXITCODE -ne 0) { throw "self-test did not pass (exit $LASTEXITCODE)" }
-          # a screenshot of the same page once the run has finished
-          $shot = & $edge --headless=new --no-sandbox --disable-gpu --window-size=1280,900 `
-            "--user-data-dir=$profile" "--screenshot=$PWD\shots\lumawb.png" `
-            'http://127.0.0.1:8123/desktop.html?selftest=1&model=lumawb' 2>&1
-          Write-Host "screenshot exit code: $LASTEXITCODE (Edge's own exit code is not the test result)"
           Stop-Process -Id $proc.Id -ErrorAction SilentlyContinue
           Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
           Get-ChildItem shots | Select-Object Name, Length
-          # The proof is the banner the node script asserted; a screenshot quirk must not fail it.
-          $global:LASTEXITCODE = 0
+          Write-Host 'the proof is the banner asserted above; the screenshot is a separate, non-blocking step'
+          exit 0
+
+      - name: Screenshot (non-blocking)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $edge = @(
+            "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          $server = Start-Process -FilePath 'python' -ArgumentList @('-m','http.server','8123','--directory','labs') -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          & $edge --headless=new --no-sandbox --disable-gpu --window-size=1280,900 `
+            "--user-data-dir=$PWD\edge-profile2" "--screenshot=$PWD\shots\lumawb.png" `
+            'http://127.0.0.1:8123/desktop.html?selftest=1&model=lumawb' 2>&1 | Out-String | Write-Host
+          Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
           exit 0
 
       - uses: actions/upload-artifact@v4
