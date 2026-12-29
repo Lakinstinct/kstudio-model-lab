@@ -116,7 +116,7 @@ jobs:
           $sig = (Get-Content "$($setup.FullName).sig" -Raw).Trim()
           $sha = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
           $ver = (Get-Content desktop\src-tauri\tauri.conf.json -Raw | ConvertFrom-Json).version
-          node scripts/update-manifest.mjs --installer "$($setup.FullName)" --version $ver --url "https://kstudiolabs.pages.dev/downloads/$($setup.Name)" --signature $sig --notes "KStudio Labs $ver" --out desktop\dist\update.json
+          node scripts/update-manifest.mjs --installer "$($setup.FullName)" --version $ver --url "https://kstudiolabs-updates.pages.dev/$($setup.Name)" --signature $sig --notes "KStudio Labs $ver" --out desktop\dist\update.json
           Get-Content desktop\dist\update.json
 
       - name: Publish the release to the updates-only Pages project
@@ -137,10 +137,28 @@ jobs:
           $r = Invoke-WebRequest $u -UseBasicParsing
           if ($r.StatusCode -ne 200) { throw "update.json is not served at $u" }
           $j = $r.Content | ConvertFrom-Json
-          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
-          if (-not $j.platforms.'windows-x86_64'.sha256) { throw 'published manifest has no sha256' }
-          if ($j.platforms.'windows-x86_64'.size -ne $setup.Length) { throw 'published manifest size does not match the installer' }
-          "update.json served: $($r.StatusCode), version $($j.version), $($j.platforms.'windows-x86_64'.size) bytes" | Tee-Object -FilePath publish.log -Append
+          $plate = $j.platforms.'windows-x86_64'
+          if (-not $plate.sha256) { throw 'published manifest has no sha256' }
+          # Do what an installed app does: read the manifest, then fetch the url it names and check
+          # the bytes. A manifest that points somewhere else is worse than no manifest.
+          $dl = $plate.url
+          if ($dl -notlike 'https://kstudiolabs-updates.pages.dev/*') { throw "manifest url is not on the release host: $dl" }
+          $f = Join-Path $env:TEMP 'downloaded-update.exe'
+          Invoke-WebRequest $dl -OutFile $f -UseBasicParsing
+          $got = Get-Item $f
+          $gotSha = (Get-FileHash $f -Algorithm SHA256).Hash
+          $lines = @(
+            "manifest: $u",
+            "manifest version: $($j.version)",
+            "manifest url: $dl",
+            "download status: 200",
+            "download size: $($got.Length) bytes (manifest says $($plate.size))",
+            "download sha256: $gotSha",
+            "manifest sha256: $($plate.sha256)"
+          )
+          $lines | Tee-Object -FilePath publish.log -Append
+          if ($got.Length -ne $plate.size) { throw "downloaded size does not match the manifest" }
+          if ($gotSha -ne $plate.sha256) { throw "downloaded sha256 does not match the manifest" }
 
       - name: Collect the installer, its size and hash
         shell: pwsh
