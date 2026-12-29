@@ -295,7 +295,7 @@ export async function openSettings() {
         s.output.format,
         (v) => settings.set({ output: { ...settings.get().output, format: v } }),
       ),
-      'Used when a result is saved.',
+      'Used when you press Save on a result.',
     ),
   );
   const q = document.createElement('input');
@@ -312,9 +312,9 @@ export async function openSettings() {
       'Folder',
       Object.assign(document.createElement('span'), {
         className: 'muted',
-        textContent: 'the browser download folder, or the app data folder on desktop',
+        textContent: 'your Downloads folder',
       }),
-      'The desktop build saves to its own folder; the browser cannot choose a path.',
+      'Save puts the file in your Downloads folder. Neither a browser nor the app window can be given a path from here, so this is not a setting you can change.',
     ),
   );
   host.appendChild(out);

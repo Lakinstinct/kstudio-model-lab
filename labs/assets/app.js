@@ -1,4 +1,4 @@
-import { JOBS, MODELS, modelsFor, NEEDS_LABEL } from './engines/models.js';
+import { JOBS, MODELS, modelsFor, NEEDS_LABEL, modelById } from './engines/models.js';
 import { runPreflight, canRun as checkCanRun } from './engines/preflight.js';
 import { readHardware, recommendAll } from './recommend.js';
 import { probeBackends, loadFor, mergeResult, tierOf, failedIds, BENCH_PHOTOS } from './bench.js';
@@ -9,6 +9,7 @@ import { logSink, log, fmtBytes } from './engines/core.js';
 
 import { VERSION, SEMVER } from './version.js';
 import { startUpdater } from './updater.js';
+import { restoreSession, startSession } from './session.js';
 export { VERSION };
 import { runSeg } from './engines/seg.js';
 import { runUpscale } from './engines/upscale.js';
@@ -399,6 +400,41 @@ async function runAll() {
 }
 
 /* ---------- results ---------- */
+// Save the result with the format and quality from Settings. The name carries the photo and the
+// model, so two runs of different models on the same photo never overwrite each other.
+export function saveResult(id) {
+  const r = state.results.get(id);
+  if (!r || !r.display) {
+    log('warn', 'nothing to save: run this model first');
+    return false;
+  }
+  const { format = 'png', quality = 0.92 } = settings.get().output || {};
+  const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+  const ext = format === 'jpeg' ? 'jpg' : format;
+  const base = String(state.fileName || 'photo').replace(/\.[^.]+$/, '');
+  const name = `${base}-${r.model.id}.${ext}`;
+  r.display.toBlob(
+    (blob) => {
+      if (!blob) {
+        log('warn', `could not encode ${name}`);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      log('ok', `saved ${name} (${format}, ${fmtBytes(blob.size)})`);
+    },
+    mime,
+    format === 'png' ? undefined : Number(quality),
+  );
+  return true;
+}
+
 function renderResults() {
   const host = $('#results');
   host.innerHTML = '';
@@ -412,6 +448,15 @@ function renderResults() {
     const head = el('div', 'thead');
     head.appendChild(el('span', null, r.model.name));
     head.appendChild(el('span', 'ms', r.error ? 'failed' : `${r.ms} ms`));
+    if (!r.error && r.display) {
+      const save = el('button', 'save', 'Save');
+      save.title = 'Save this result with the format and quality from Settings';
+      save.onclick = (ev) => {
+        ev.stopPropagation();
+        saveResult(r.model.id);
+      };
+      head.appendChild(save);
+    }
     tile.appendChild(head);
     const body = el('div', 'body checker');
     if (r.error) {
@@ -735,16 +780,30 @@ function buildMaskEditor() {
 async function loadFile(file) {
   const bmp = await createImageBitmap(file);
   state.bitmap = bmp;
+  state.fileName = file.name;
   state.results.clear();
   state.mask = null;
   $('#fileinfo').textContent = `${file.name} · ${bmp.width}x${bmp.height} · ${fmtBytes(file.size)}`;
   log('info', `photo loaded: ${file.name} ${bmp.width}x${bmp.height}`);
+  // a downscaled copy, so a reload can bring the photo back without storing megabytes
+  try {
+    const cv = document.createElement('canvas');
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    cv.width = Math.round(bmp.width * k);
+    cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    state.photoData = cv.toDataURL('image/jpeg', 0.85);
+  } catch {
+    state.photoData = null;
+  }
   renderPanel();
   buildMaskEditor();
 }
 
 /* ---------- boot ---------- */
 async function boot() {
+  // bring back the last run before anything is drawn, so a reload does not look like a fresh start
+  await restoreSession(state, log, modelById);
   buildTabs();
   renderPanel();
   $('#file').addEventListener('change', (e) => {
@@ -853,6 +912,7 @@ async function boot() {
   window.__app = {
     state,
     runModel,
+    saveResult,
     runAll,
     loadFile,
     setJob: (id) => {
@@ -1159,6 +1219,7 @@ boot().then(() => {
   }
   if (params.has('selftest')) selftest();
   globalThis.__kslMeasure = measureModel;
+  startSession(window.__app);
   startUpdater();
   installCrashCapture();
   installVersionTaps();

@@ -102,6 +102,15 @@ function paintFacts(row) {
     b.textContent = 'Run';
     b.onclick = () => run.click();
     box.appendChild(b);
+    const save = document.createElement('button');
+    save.className = 'dtbtn';
+    save.textContent = 'Save';
+    save.title = 'Save this result with the format and quality from Settings';
+    save.onclick = () => {
+      const id = row.dataset.model;
+      if (id && globalThis.__app && globalThis.__app.saveResult) globalThis.__app.saveResult(id);
+    };
+    box.appendChild(save);
   }
 }
 
