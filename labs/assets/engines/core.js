@@ -35,6 +35,8 @@ export function loadORT() {
 }
 
 export async function pickProviders() {
+  const forced = globalThis.__kslCompute || 'auto';
+  if (forced === 'wasm') return { providers: ['wasm'], backend: 'wasm (forced in settings)' };
   try {
     if (!navigator.gpu) return { providers: ['wasm'], backend: 'wasm (no WebGPU in this browser)' };
     const adapter = await navigator.gpu.requestAdapter();
@@ -45,6 +47,7 @@ export async function pickProviders() {
     if (label.includes('swiftshader') || label.includes('llvmpipe')) {
       return { providers: ['wasm'], backend: 'wasm (software WebGPU adapter, so wasm is faster)' };
     }
+    if (forced === 'gpu') return { providers: ['webgpu'], backend: 'webgpu (forced in settings)' };
     return { providers: ['webgpu', 'wasm'], backend: 'webgpu' };
   } catch {
     return { providers: ['wasm'], backend: 'wasm' };

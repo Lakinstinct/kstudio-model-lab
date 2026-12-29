@@ -37,7 +37,7 @@ function f16ToF32(u16) {
   return out;
 }
 
-export async function runOnnxSeg(model, bitmap, _opts = {}, onProgress) {
+export async function runOnnxSeg(model, bitmap, opts = {}, onProgress) {
   const side = model.side || 1024;
   const { session, ort, backend } = await getSession(model, onProgress);
   const square = fitCanvas(bitmap, side);

@@ -50,7 +50,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime (WebGPU/WASM)',
     params: '6.1M',
     release: '2022 (quantised build 2024)',
-    note: 'The browser default in KStudio. Lost the head on one portrait in the Sept tests.',
+    note: 'The browser default in KStudio. Measured here on a 2687x3356 portrait at 256 px: the head is lost entirely. The shipped build runs a different resolution, so this is evidence about this run, not a verdict on the model.',
   },
   {
     id: 'modnet-fp32',
@@ -66,7 +66,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '6.1M',
     release: '2022 (fp32 build 2024)',
-    note: 'Same weights unquantised. Restored the whole subject where q8 lost it.',
+    note: 'Same weights unquantised. In the September tests it restored the whole subject where q8 lost it. Not re-measured here yet.',
   },
   {
     id: 'u2net-human',
@@ -413,7 +413,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: '6.1M',
     release: '2022',
-    note: 'Matting baseline for comparison against the big models.',
+    note: 'Matting baseline. Same 256 px resolution as the q8 row, which lost the head on the 2687x3356 portrait; unquantised weights have not been re-measured here.',
   },
   {
     id: 'pas-modnet',

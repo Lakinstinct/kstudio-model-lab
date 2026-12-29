@@ -1,4 +1,8 @@
 import { JOBS, modelsFor, NEEDS_LABEL } from './engines/models.js';
+import { runPreflight, canRun as checkCanRun } from './engines/preflight.js';
+import { settings } from './settings.js';
+import { applyTheme, cycleTheme, openSettings, icon } from './ui-settings.js';
+import { viewer, attachLoupe, renderSplit } from './viewer.js';
 import { logSink, log, fmtBytes } from './engines/core.js';
 import { runSeg } from './engines/seg.js';
 import { runUpscale } from './engines/upscale.js';
@@ -19,6 +23,7 @@ const state = {
   preset: 'in',
   bestFilter: 'all',
   bestSort: false,
+  preflight: null,
 };
 
 const $ = (s) => document.querySelector(s);
@@ -35,6 +40,7 @@ logSink.fn = (level, msg) => {
   const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
   const line = `${t} ${level.toUpperCase().padEnd(5)} ${msg}`;
   logLines.push({ level, line });
+  globalThis.__logLines = logLines;
   const ol = $('#loglines');
   const li = el('li', level, line);
   ol.appendChild(li);
@@ -83,6 +89,8 @@ function renderPanel() {
   renderModels();
   renderResults();
   renderDetail();
+  renderOriginalPane();
+  renderSplitView();
   renderNotes();
   const canRun = Boolean(state.bitmap);
   $('#runall').disabled = !canRun;
@@ -182,8 +190,12 @@ async function runModel(model, _opts = {}) {
     return;
   }
   if (state.running.has(model.id)) return;
-  if (model.runnable === false) {
-    log('warn', `${model.name}: not runnable here — ${model.why}`);
+  const gate = checkCanRun(model, state.preflight);
+  if (!gate.ok) {
+    state.results.set(model.id, { error: gate.why, ms: 0, model, blocked: true });
+    setModelState(model, 'blocked', 'var(--warn)');
+    log('warn', `${model.name}: ${gate.why}`);
+    renderResults();
     return;
   }
   state.running.add(model.id);
@@ -312,6 +324,7 @@ function renderResults() {
       sctx.imageSmoothingQuality = 'high';
       sctx.drawImage(cv, 0, 0, shown.width, shown.height);
       body.appendChild(shown);
+      attachLoupe(shown, () => cv);
       tile.onclick = (ev) => {
         const rect = shown.getBoundingClientRect();
         const fx = (ev.clientX - rect.left) / rect.width;
@@ -350,6 +363,38 @@ function drawCrop(canvas, src, cx, cy, size) {
   const sx = Math.max(0, Math.min(src.width - size, cx - half));
   const sy = Math.max(0, Math.min(src.height - size, cy - half));
   ctx.drawImage(src, sx, sy, size, size, 0, 0, canvas.width, canvas.height);
+}
+
+function renderOriginalPane() {
+  const host = $('#original');
+  if (!host) return;
+  host.innerHTML = '';
+  if (!state.bitmap) {
+    host.appendChild(el('p', 'muted', 'Choose a photo to inspect it at 1:1.'));
+    return;
+  }
+  const maxW = 560;
+  const k = Math.min(1, maxW / state.bitmap.width);
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(state.bitmap.width * k);
+  cv.height = Math.round(state.bitmap.height * k);
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(state.bitmap, 0, 0, cv.width, cv.height);
+  cv.className = 'origcanvas';
+  host.appendChild(cv);
+  attachLoupe(cv, () => state.bitmap);
+}
+
+function renderSplitView() {
+  const host = $('#split');
+  if (!host) return;
+  if (!viewer.split) {
+    host.innerHTML = '<p class="muted">Press Y for the split view.</p>';
+    return;
+  }
+  const first = [...state.results.values()].find((r) => r.display);
+  renderSplit(host, state.bitmap, first ? first.display : null);
 }
 
 function renderDetail() {
@@ -580,6 +625,20 @@ async function boot() {
     [...$('#cropbtns').children].forEach((x) => x.classList.toggle('active', x === b));
     setCropPreset(b.dataset.crop);
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'y' && e.key !== 'Y') return;
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    viewer.split = !viewer.split;
+    log('info', `split view: ${viewer.split ? 'on' : 'off'}`);
+    renderSplitView();
+  });
+  const zoomSel = $('#loupezoom');
+  if (zoomSel)
+    zoomSel.onchange = () => {
+      viewer.zoom = Number(zoomSel.value);
+      log('info', `loupe zoom: ${viewer.zoom}x`);
+    };
   $('#logclear').onclick = () => {
     logLines.length = 0;
     $('#loglines').innerHTML = '';
@@ -642,7 +701,8 @@ async function selftest() {
   const modelId = params.get('model') || 'mediapipe-selfie';
   const banner = document.createElement('div');
   banner.id = 'selftest';
-  banner.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;background:#1d3a55;color:#e8eaed;padding:8px 12px;font:13px ui-monospace,monospace';
+  banner.style.cssText =
+    'position:fixed;left:0;right:0;top:0;z-index:99;background:#1d3a55;color:#e8eaed;padding:8px 12px;font:13px ui-monospace,monospace';
   banner.textContent = `selftest: loading ${modelId}`;
   document.body.appendChild(banner);
   try {
@@ -652,9 +712,10 @@ async function selftest() {
     const m = modelsFor(state.job).find((x) => x.id === modelId) || modelsFor('bg')[0];
     await runModel(m);
     const r = state.results.get(m.id);
-    banner.textContent = r && !r.error
-      ? `SELFTEST OK · ${m.name} · ${r.ms} ms · ${state.bitmap.width}x${state.bitmap.height}`
-      : `SELFTEST FAILED · ${m.name} · ${r ? r.error : 'no result'}`;
+    banner.textContent =
+      r && !r.error
+        ? `SELFTEST OK · ${m.name} · ${r.ms} ms · ${state.bitmap.width}x${state.bitmap.height}`
+        : `SELFTEST FAILED · ${m.name} · ${r ? r.error : 'no result'}`;
     banner.style.background = r && !r.error ? '#245c40' : '#7a2b2b';
     document.title = r && !r.error ? 'SELFTEST OK' : 'SELFTEST FAILED';
   } catch (e) {
@@ -664,6 +725,80 @@ async function selftest() {
   }
 }
 
+async function preflightGate() {
+  const list = $('#pf-list');
+  list.innerHTML = '';
+  const summary = $('#pf-summary');
+  const cont = $('#pf-continue');
+  const note = $('#pf-note');
+  const params = new URLSearchParams(location.search);
+  let report;
+  try {
+    report = await runPreflight();
+  } catch (e) {
+    summary.textContent = 'preflight crashed';
+    summary.style.color = 'var(--bad)';
+    note.textContent = String(e.message || e);
+    cont.textContent = 'Continue with the failure named above';
+    cont.disabled = false;
+    cont.onclick = () => showLab();
+    return;
+  }
+  state.preflight = report;
+  for (const r of report.results) {
+    const li = el('li', 'pf-' + r.status);
+    const head = el('div', 'pfhead');
+    head.appendChild(el('b', null, r.label));
+    head.appendChild(el('span', 'tag', r.status));
+    li.appendChild(head);
+    li.appendChild(el('div', 'muted', r.detail));
+    for (const p of r.problems || []) li.appendChild(el('div', 'err', p));
+    list.appendChild(li);
+  }
+  const pass = report.ok;
+  summary.textContent = pass
+    ? `pass · ${report.results.length} checks`
+    : `fail · ${report.failed.length} of ${report.results.length} checks`;
+  summary.style.color = pass ? 'var(--ok)' : 'var(--bad)';
+  cont.disabled = false;
+  cont.textContent = pass
+    ? 'Continue to the lab'
+    : `Continue anyway with ${report.failed.map((f) => f.label).join(', ')} failed`;
+  note.textContent = pass
+    ? `${report.warned.length} warning(s). No silent continue: this button is the choice.`
+    : 'A failed check is named above. Continuing is your explicit choice, and the affected models stay blocked.';
+  cont.onclick = () => showLab();
+  if (params.has('preflight')) document.title = pass ? 'PREFLIGHT PASS' : 'PREFLIGHT FAIL';
+}
+
+globalThis.__preflightGate = () => preflightGate();
+globalThis.__showLab = () => showLab();
+
+function showLab() {
+  $('#preflight').hidden = true;
+  $('#tabs').hidden = false;
+  $('#main').hidden = false;
+  renderPanel();
+}
+
 boot().then(() => {
-  if (new URLSearchParams(location.search).has('selftest')) selftest();
+  globalThis.__kslCompute = settings.get().compute;
+  applyTheme();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  const themeBtn = $('#theme-toggle');
+  themeBtn.appendChild(icon('monitor', 18));
+  themeBtn.onclick = () => cycleTheme();
+  applyTheme();
+  const setBtn = $('#open-settings');
+  setBtn.appendChild(icon('settings', 18));
+  setBtn.onclick = () => openSettings();
+  const params = new URLSearchParams(location.search);
+  if (settings.get().preflightOnStart || params.has('preflight')) {
+    preflightGate();
+  } else {
+    log('warn', 'preflight at startup is switched off in settings; the lab opened without it');
+    $('#preflight').hidden = true;
+    showLab();
+  }
+  if (params.has('selftest')) selftest();
 });
