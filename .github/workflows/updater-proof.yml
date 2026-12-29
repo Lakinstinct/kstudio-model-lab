@@ -70,6 +70,7 @@ jobs:
           if (-not $nsis) { throw "no NSIS setup produced for V1.0" }
           Copy-Item $nsis.FullName ..\..\dist\KStudio-Labs-1.0-setup.exe -Force
           Copy-Item "$($nsis.FullName).sig" ..\..\dist\KStudio-Labs-1.0-setup.exe.sig -Force
+          Get-ChildItem ..\..\dist | Select-Object Name, Length
           "v1.0 $($nsis.Name) $($nsis.Length) bytes" | Out-File ..\..\dist\proof.txt -Append
 
       - name: Build and sign V1.0.1
@@ -121,9 +122,13 @@ jobs:
         run: |
           $setup = Resolve-Path dist\KStudio-Labs-1.0-setup.exe
           Start-Process -FilePath $setup -ArgumentList '/S' -Wait
-          $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe'
+          $exe = Join-Path $env:LOCALAPPDATA 'KStudio Labs\kstudio-labs.exe'
+          if (-not (Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe' }
           if (-not (Test-Path $exe)) { $exe = Join-Path ${env:ProgramFiles} 'KStudio Labs\kstudio-labs.exe' }
-          if (-not (Test-Path $exe)) { throw 'V1.0 did not install' }
+          if (-not (Test-Path $exe)) {
+            Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'kstudio-labs.exe' -ErrorAction SilentlyContinue | Select-Object FullName
+            throw 'V1.0 did not install'
+          }
           $before = (Get-Item $exe).VersionInfo.ProductVersion
           "installed version before update: $before" | Tee-Object -FilePath dist\proof.txt -Append
           $proc = Start-Process -FilePath $exe -PassThru

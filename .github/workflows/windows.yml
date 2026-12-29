@@ -77,8 +77,11 @@ jobs:
           if (-not $setup) { throw "no NSIS setup produced" }
           if (-not (Test-Path "$($setup.FullName).sig")) { throw "no .sig next to the setup: signing did not run" }
           New-Item -ItemType Directory -Force -Path ..\dist | Out-Null
-          Copy-Item $setup.FullName ..\dist\ -Force
-          Copy-Item "$($setup.FullName).sig" ..\dist\ -Force
+          $ver = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          $named = "..\dist\KStudio-Labs-$ver-setup.exe"
+          Copy-Item $setup.FullName $named -Force
+          Copy-Item "$($setup.FullName).sig" "$named.sig" -Force
+          Get-ChildItem ..\dist | Select-Object Name, Length
 
       - name: Install it silently, launch it, capture the window
         shell: pwsh
@@ -87,9 +90,13 @@ jobs:
           $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
           if (-not $setup) { throw "no installer produced" }
           Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
-          $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe'
+          $exe = Join-Path $env:LOCALAPPDATA 'KStudio Labs\kstudio-labs.exe'
+          if (-not (Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe' }
           if (-not (Test-Path $exe)) { $exe = Join-Path ${env:ProgramFiles} 'KStudio Labs\kstudio-labs.exe' }
-          if (-not (Test-Path $exe)) { throw "installer did not put kstudio-labs.exe on disk" }
+          if (-not (Test-Path $exe)) {
+            Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'kstudio-labs.exe' -ErrorAction SilentlyContinue | Select-Object FullName
+            throw "installer did not put kstudio-labs.exe on disk"
+          }
           "installed exe: $exe" | Tee-Object -FilePath out\install-log.txt
           $proc = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 50
