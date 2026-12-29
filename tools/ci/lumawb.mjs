@@ -62,6 +62,16 @@ async function main() {
   }
   const seconds = Math.round((Date.now() - started) / 1000);
   console.log(JSON.stringify({ banner, title, seconds }, null, 1));
+  if (!/^SELFTEST OK/.test(banner)) {
+    // the in-page log says which sizes were tried and why each was refused
+    const logs = await send('Runtime.evaluate', {
+      expression: `Array.from(document.querySelectorAll('#loglines li')).map((x) => x.textContent).slice(-30).join('\\n')`,
+      returnByValue: true,
+    });
+    const tail = (logs.result && logs.result.result && logs.result.result.value) || '';
+    console.log('--- page log tail ---');
+    console.log(tail);
+  }
   ws.close();
   if (/^SELFTEST OK/.test(banner)) process.exit(0);
   console.log('LumaWB did not report SELFTEST OK');

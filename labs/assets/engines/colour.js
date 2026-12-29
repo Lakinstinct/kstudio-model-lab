@@ -196,6 +196,10 @@ async function runLumaWBAt(session, ort, bitmap, side) {
 export async function runLumaWB(model, bitmap, onProgress) {
   const { session, ort } = await getSession(model, onProgress);
   const sides = sideCandidates(session);
+  try {
+    const dims = session.inputMetadata && session.inputMetadata[0] && session.inputMetadata[0].dimensions;
+    console.log(`lumawb: declared input dims ${JSON.stringify(dims)}; candidates ${sides.join(', ')}`);
+  } catch { /* metadata is optional */ }
   let res = null;
   let lastErr = null;
   for (const s of sides) {
@@ -206,6 +210,7 @@ export async function runLumaWB(model, bitmap, onProgress) {
       lastErr = e;
       if (!/dimension|shape|expected/i.test(String(e && e.message))) throw e;
       log('warn', `lumawb: ${s} px refused by the model, trying the next size`);
+      console.log(`lumawb: ${s} px refused: ${String(e && e.message).slice(0, 200)}`);
     }
   }
   if (!res) throw lastErr || new Error('LumaWB could not run at any size');
