@@ -36,65 +36,111 @@ jobs:
       - name: Capture the wizard pages
         shell: pwsh
         run: |
+          # Name each shot from the text the wizard actually shows, not from the key
+          # we pressed: this wizard has no licence page (tauri.conf.json sets no
+          # bundle.licenseFile), so a fixed click list would mislabel every page.
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          function Shot([string]$name) {
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Win32 {
+            [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+          }
+          "@
+          # Hide this step's console so it does not sit behind the wizard in the shots.
+          $null = [Win32]::ShowWindow([Win32]::GetConsoleWindow(), 0)
+
+          $seen = @{}
+          $prevHash = ''
+          function PageText($procId) {
+            try {
+              $root = [System.Windows.Automation.AutomationElement]::RootElement
+              $cond = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $procId)
+              $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+              if (-not $win) { return '' }
+              $tc = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Text)
+              $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tc)
+              $parts = @()
+              foreach ($e in $all) { if ($e.Current.Name) { $parts += $e.Current.Name } }
+              return ($parts -join ' | ')
+            } catch { return '' }
+          }
+          function Slug([string]$t) {
+            if (-not $t) { return '' }
+            $first = ($t -split '\|')[0].Trim()
+            if ($first.Length -lt 6) { $first = $t.Substring(0, [Math]::Min(60, $t.Length)) }
+            $slug = ($first.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
+            if ($slug.Length -gt 44) { $slug = $slug.Substring(0, 44).Trim('-') }
+            return $slug
+          }
+          function Shot([string]$label, [int]$procId) {
             $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
             $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
-            $p = Join-Path $PWD "shots/$name.png"
-            $bmp.Save($p, [System.Drawing.Imaging.ImageFormat]::Png)
-            $g.Dispose(); $bmp.Dispose()
-            Write-Host "saved $p"
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+            $hash = [BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($ms.ToArray()))
+            $ms.Dispose(); $g.Dispose(); $bmp.Dispose()
+            if ($hash -eq $prevHash) {
+              throw "two consecutive captures are pixel identical ($label): the click did not change the page"
+            }
+            $script:prevHash = $hash
+            $text = PageText $procId
+            Write-Host "PAGE TEXT [$label]: $text"
+            $slug = Slug $text
+            if (-not $slug) { $slug = $label }
+            $name = "{0:D2}-{1}" -f ($script:seen.Count + 1), $slug
+            if ($script:seen.ContainsKey($name)) { $name = "$name-b" }
+            $script:seen[$name] = $true
+            $path = Join-Path $PWD "shots/$name.png"
+            $bmp2 = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+            $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
+            $g2.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp2.Size)
+            $bmp2.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g2.Dispose(); $bmp2.Dispose()
+            Write-Host "saved $path"
           }
+
           $ws = New-Object -ComObject WScript.Shell
           $p = Start-Process -FilePath $env:INSTALLER -PassThru
           Start-Sleep -Seconds 6
-          $null = $ws.AppActivate($p.Id)
-          Start-Sleep -Milliseconds 800
-          Shot '01-welcome'
+          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 800
+          Shot 'start' $p.Id
 
-          # Welcome -> licence (Next is the default button)
-          $ws.SendKeys('{ENTER}'); Start-Sleep -Seconds 3
-          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
-          Shot '02-licence'
-
-          # Accept the licence radio, then Next
-          $ws.SendKeys('%i'); Start-Sleep -Milliseconds 800
-          $ws.SendKeys('{ENTER}'); Start-Sleep -Seconds 3
-          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
-          Shot '03-location'
-
-          # Next -> install progress
-          $ws.SendKeys('{ENTER}'); Start-Sleep -Seconds 4
-          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
-          Shot '04-install'
-
-          # Wait for the finish page (up to 4 minutes) and shoot it
-          $deadline = (Get-Date).AddMinutes(4)
-          while ((Get-Date) -lt $deadline -and -not $p.HasExited) { Start-Sleep -Seconds 3 }
-          Start-Sleep -Seconds 3
-          Shot '05-finish'
-          Get-Process -Name 'KStudio*' -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, MainWindowTitle
+          # Advance and capture until the wizard closes. Enter takes the default
+          # button, which is Next on every page this wizard actually has.
+          $deadline = (Get-Date).AddMinutes(5)
+          while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
+            $null = $ws.AppActivate($p.Id)
+            Start-Sleep -Milliseconds 600
+            $ws.SendKeys('{ENTER}')
+            Start-Sleep -Seconds 3
+            if ($p.HasExited) { break }
+            $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
+            Shot 'advance' $p.Id
+          }
+          Write-Host "wizard exited: $($p.HasExited)"
+          Get-ChildItem shots | Select-Object Name, Length
 
       - name: Launch the installed app and shoot the window
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          # Do not assume the install directory: read it off the disk. The per-user
-          # NSIS default has moved between builds, so search the places it can land.
-          $roots = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
-          $exe = $null
-          foreach ($r in $roots) {
-            $hit = Get-ChildItem -Path $r -Filter 'KStudio Labs.exe' -Recurse -File -ErrorAction SilentlyContinue |
-                   Where-Object { $_.FullName -notmatch 'setup|installer' } | Select-Object -First 1
-            if ($hit) { $exe = $hit.FullName; break }
-          }
-          if (-not $exe) {
-            Get-ChildItem -Path $env:LOCALAPPDATA -Directory -Filter 'KStudio*' -ErrorAction SilentlyContinue | Select-Object FullName
-            throw "installed KStudio Labs.exe not found under $($roots -join ', ')"
-          }
-          Write-Host "installed exe: $exe"
+          # Read the install directory from the uninstall entry the installer wrote.
+          $entry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+                   ForEach-Object { Get-ItemProperty $_.PSPath } |
+                   Where-Object { $_.DisplayName -like 'KStudio Labs*' } | Select-Object -First 1
+          if (-not $entry) { throw 'no KStudio Labs uninstall entry: the install did not register' }
+          $dir = $entry.InstallLocation
+          Write-Host "install location from registry: $dir"
+          $exe = Join-Path $dir 'KStudio Labs.exe'
+          if (-not (Test-Path $exe)) { throw "installed exe not found at $exe" }
           $app = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 12
           $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
