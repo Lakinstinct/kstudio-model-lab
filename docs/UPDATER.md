@@ -61,7 +61,9 @@ The Tauri updater's payload is an **NSIS** installer, not an Inno one, so:
   sha256 is weaker than a signature: it proves the file matches our manifest, not who built it.
   A signature can still be added on top with the free keypair.
 
-I have not picked between them, because it changes what he installs. Both are free.
+**Decided: Option A.** NSIS is the single deliverable from V1.0, which also matches his older
+standing rule ("All windows app uses default nsis only"). The Inno path is retired; the .iss file
+stays in the repo marked retired. Both routes were free, so money did not decide it.
 
 ## What this build does
 

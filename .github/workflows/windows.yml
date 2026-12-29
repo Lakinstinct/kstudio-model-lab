@@ -1,6 +1,7 @@
 name: windows-build
 
-# The single deliverable: one Inno Setup installer. No portable exe is built, staged or attached.
+# The single deliverable: one NSIS installer, signed for the updater. No portable exe is built,
+# staged or attached. Inno was retired at V1.0 because Tauri's updater installs the NSIS bundle.
 on:
   push:
     branches: ["main", "v*", "labs/**"]
@@ -65,12 +66,19 @@ jobs:
           cargo run --release --bin kslab-bench -- --models ..\models --out ..\out --photo ..\labs\assets\selftest-photo.jpg --diag-model isnet --threads $threads 2>&1 | Tee-Object -FilePath ..\out\native-diag.log
           Get-Content ..\out\native-diag.log
 
-      - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
-
-      - name: Build the installer
-        working-directory: desktop
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ..\installer\kstudio-labs.iss'
+      - name: Build the NSIS installer (the single deliverable)
+        working-directory: desktop/src-tauri
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          npx --yes "@tauri-apps/cli@2" build --bundles nsis 2>&1 | Tee-Object -FilePath ..\..\nsis-build.log
+          $setup = Get-ChildItem target\release\bundle\nsis -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw "no NSIS setup produced" }
+          if (-not (Test-Path "$($setup.FullName).sig")) { throw "no .sig next to the setup: signing did not run" }
+          New-Item -ItemType Directory -Force -Path ..\dist | Out-Null
+          Copy-Item $setup.FullName ..\dist\ -Force
+          Copy-Item "$($setup.FullName).sig" ..\dist\ -Force
 
       - name: Install it silently, launch it, capture the window
         shell: pwsh
@@ -78,7 +86,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path out | Out-Null
           $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
           if (-not $setup) { throw "no installer produced" }
-          Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
           $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe'
           if (-not (Test-Path $exe)) { $exe = Join-Path ${env:ProgramFiles} 'KStudio Labs\kstudio-labs.exe' }
           if (-not (Test-Path $exe)) { throw "installer did not put kstudio-labs.exe on disk" }
@@ -93,6 +101,16 @@ jobs:
           $bmp.Save("$PWD\out\window-selftest.png")
           "window title: " + $proc.MainWindowTitle | Out-File out\window-title.txt
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+
+      - name: Write the update manifest for this build
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
+          $sig = (Get-Content "$($setup.FullName).sig" -Raw).Trim()
+          $sha = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
+          $ver = (Get-Content desktop\src-tauri\tauri.conf.json -Raw | ConvertFrom-Json).version
+          node scripts/update-manifest.mjs --installer "$($setup.FullName)" --version $ver --url "https://kstudiolabs.pages.dev/downloads/$($setup.Name)" --signature $sig --notes "KStudio Labs $ver" --out desktop\dist\update.json
+          Get-Content desktop\dist\update.json
 
       - name: Collect the installer, its size and hash
         shell: pwsh
