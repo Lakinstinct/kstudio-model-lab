@@ -73,7 +73,66 @@ export function attachLoupe(canvasEl, getSource) {
   canvasEl.addEventListener('pointerleave', hideLoupe);
 }
 
-// Split view: original on the left of the divider, result on the right.
+// Split view: ported from KStudio One's retouch editor, not reinvented.
+// Source: https://kstudio1.pages.dev/retouch/editor.js
+//   setSplit / setBefore      lines 4860-4875 (reset to 0.5, close before-mode, hint)
+//   divider drawing           lines 4829-4837 (3 px rgba(0,0,0,.5) shadow, 1 px #fff line,
+//                             13 px white knob with two #111 chevrons at the middle)
+//   Before / After chips      lines 2057-2061 (hud, 70 px / 60 px fade from the edges)
+//   divider drag hit test     line 4720 (21 px, 30 px on a coarse pointer) and clamp at 4763
+//   key map                   line 4902 (y toggles, space taps or holds, \ peeks, Escape closes)
+const coarsePointer = () => window.matchMedia('(pointer: coarse)').matches;
+
+export function setBefore(on) {
+  if (viewer.before === on) return;
+  viewer.before = on;
+  const after = document.querySelector('.splitlayer.result');
+  if (after) after.style.visibility = on ? 'hidden' : '';
+}
+
+export function drawDivider(frame, line) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = frame.clientWidth;
+  const h = frame.clientHeight;
+  if (!w || !h) return;
+  line.width = Math.round(w * dpr);
+  line.height = Math.round(h * dpr);
+  line.style.width = w + 'px';
+  line.style.height = h + 'px';
+  const x = line.getContext('2d');
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.clearRect(0, 0, w, h);
+  const sx = Math.round(w * viewer.splitX) + 0.5;
+  x.strokeStyle = 'rgba(0,0,0,.5)';
+  x.lineWidth = 3;
+  x.beginPath();
+  x.moveTo(sx, 0);
+  x.lineTo(sx, h);
+  x.stroke();
+  x.strokeStyle = '#fff';
+  x.lineWidth = 1;
+  x.beginPath();
+  x.moveTo(sx, 0);
+  x.lineTo(sx, h);
+  x.stroke();
+  const cy = h / 2;
+  x.fillStyle = '#fff';
+  x.beginPath();
+  x.arc(sx, cy, 13, 0, 7);
+  x.fill();
+  x.strokeStyle = '#111';
+  x.lineWidth = 1.5;
+  x.beginPath();
+  x.moveTo(sx - 3, cy - 4);
+  x.lineTo(sx - 7, cy);
+  x.lineTo(sx - 3, cy + 4);
+  x.moveTo(sx + 3, cy - 4);
+  x.lineTo(sx + 7, cy);
+  x.lineTo(sx + 3, cy + 4);
+  x.stroke();
+  x.lineWidth = 1;
+}
+
 export function renderSplit(host, bitmap, result) {
   host.innerHTML = '';
   if (!bitmap || !result) {
@@ -93,41 +152,54 @@ export function renderSplit(host, bitmap, result) {
   before.className = 'splitlayer';
   const after = canvasOf(w, h);
   after.getContext('2d').drawImage(result, 0, 0, w, h);
-  after.className = 'splitlayer checker';
+  after.className = 'splitlayer result checker';
   after.style.clipPath = `inset(0 0 0 ${viewer.splitX * 100}%)`;
-  const divider = document.createElement('div');
-  divider.className = 'splitdivider';
-  divider.style.left = `${viewer.splitX * 100}%`;
+  const line = document.createElement('canvas');
+  line.className = 'splitline';
   frame.appendChild(before);
   frame.appendChild(after);
-  frame.appendChild(divider);
-  const labelL = document.createElement('span');
-  labelL.className = 'splitlabel left';
-  labelL.textContent = 'original';
-  const labelR = document.createElement('span');
-  labelR.className = 'splitlabel right';
-  labelR.textContent = 'result';
-  frame.appendChild(labelL);
-  frame.appendChild(labelR);
+  frame.appendChild(line);
+  const chipBefore = document.createElement('div');
+  chipBefore.className = 'hud';
+  chipBefore.textContent = 'Before';
+  const chipAfter = document.createElement('div');
+  chipAfter.className = 'hud';
+  chipAfter.textContent = 'After';
+  frame.appendChild(chipBefore);
+  frame.appendChild(chipAfter);
+
+  const paint = () => {
+    const width = frame.clientWidth;
+    after.style.clipPath = `inset(0 0 0 ${viewer.splitX * 100}%)`;
+    drawDivider(frame, line);
+    const sx = width * viewer.splitX;
+    chipBefore.style.opacity = sx < 70 ? '0' : '1';
+    chipAfter.style.opacity = width - sx < 60 ? '0' : '1';
+  };
 
   let dragging = false;
-  const move = (clientX) => {
+  frame.addEventListener('pointerdown', (e) => {
     const r = frame.getBoundingClientRect();
-    viewer.splitX = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-    after.style.clipPath = `inset(0 0 0 ${viewer.splitX * 100}%)`;
-    divider.style.left = `${viewer.splitX * 100}%`;
-  };
-  divider.addEventListener('pointerdown', (e) => {
+    const sx = r.left + r.width * viewer.splitX;
+    if (Math.abs(e.clientX - sx) >= (coarsePointer() ? 30 : 21)) return;
     dragging = true;
-    divider.setPointerCapture(e.pointerId);
+    frame.setPointerCapture(e.pointerId);
+    e.preventDefault();
   });
   frame.addEventListener('pointermove', (e) => {
-    if (dragging) move(e.clientX);
+    if (!dragging) return;
+    const r = frame.getBoundingClientRect();
+    viewer.splitX = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    paint();
   });
-  frame.addEventListener('pointerup', () => {
+  const stop = () => {
     dragging = false;
-  });
+  };
+  frame.addEventListener('pointerup', stop);
+  frame.addEventListener('pointercancel', stop);
   host.appendChild(frame);
   attachLoupe(before, () => before);
   attachLoupe(after, () => after);
+  requestAnimationFrame(paint);
+  if (viewer.before) after.style.visibility = 'hidden';
 }

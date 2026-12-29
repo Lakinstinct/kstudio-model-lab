@@ -2,7 +2,7 @@ import { JOBS, modelsFor, NEEDS_LABEL } from './engines/models.js';
 import { runPreflight, canRun as checkCanRun } from './engines/preflight.js';
 import { settings } from './settings.js';
 import { applyTheme, cycleTheme, openSettings, icon } from './ui-settings.js';
-import { viewer, attachLoupe, renderSplit } from './viewer.js';
+import { viewer, attachLoupe, renderSplit, setBefore } from './viewer.js';
 import { logSink, log, fmtBytes } from './engines/core.js';
 import { runSeg } from './engines/seg.js';
 import { runUpscale } from './engines/upscale.js';
@@ -386,6 +386,36 @@ function renderOriginalPane() {
   attachLoupe(cv, () => state.bitmap);
 }
 
+function hint(text, ms = 2000) {
+  let box = $('#hint');
+  if (!box) {
+    box = el('div', null, '');
+    box.id = 'hint';
+    document.body.appendChild(box);
+  }
+  box.textContent = text;
+  box.classList.add('on');
+  clearTimeout(hint._t);
+  hint._t = setTimeout(() => box.classList.remove('on'), ms);
+}
+
+// setSplit matches retouch's setSplit: opening resets the divider to the middle, closes
+// before-mode, and says how to use it.
+function setSplit(on) {
+  setBefore(false);
+  if (on) {
+    viewer.splitX = 0.5;
+    hint('Drag the divider to compare', 2000);
+  }
+  viewer.split = on;
+  const btn = $('#compare-toggle');
+  if (btn) {
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+  }
+  renderSplitView();
+}
+
 function renderSplitView() {
   const host = $('#split');
   if (!host) return;
@@ -625,13 +655,44 @@ async function boot() {
     [...$('#cropbtns').children].forEach((x) => x.classList.toggle('active', x === b));
     setCropPreset(b.dataset.crop);
   });
+  // Key map ported from KStudio One retouch (editor.js line 4902): Y toggles the split,
+  // Space taps before/after or holds to peek, \ peeks, Escape closes the split.
+  let spaceAt = 0;
+  let spacePrev = false;
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'y' && e.key !== 'Y') return;
-    const tag = (document.activeElement && document.activeElement.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    viewer.split = !viewer.split;
-    log('info', `split view: ${viewer.split ? 'on' : 'off'}`);
-    renderSplitView();
+    const t = e.target;
+    const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    const mod = e.metaKey || e.ctrlKey;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (typing || mod || e.altKey) return;
+    if (k === ' ') {
+      e.preventDefault();
+      if (!e.repeat && !spaceAt) {
+        spaceAt = performance.now();
+        spacePrev = viewer.before;
+        setBefore(!viewer.before);
+      }
+      return;
+    }
+    if (k === '\\') {
+      e.preventDefault();
+      setBefore(true);
+      return;
+    }
+    if (e.repeat) return;
+    if (k === 'y') {
+      setSplit(!viewer.split);
+      return;
+    }
+    if (k === 'Escape' && viewer.split) setSplit(false);
+  });
+  document.addEventListener('keyup', (e) => {
+    if (e.key === ' ' && spaceAt) {
+      const held = performance.now() - spaceAt;
+      spaceAt = 0;
+      if (held >= 300) setBefore(spacePrev);
+    }
+    if (e.key === '\\') setBefore(false);
   });
   const zoomSel = $('#loupezoom');
   if (zoomSel)
@@ -789,6 +850,10 @@ boot().then(() => {
   themeBtn.appendChild(icon('monitor', 18));
   themeBtn.onclick = () => cycleTheme();
   applyTheme();
+  const cmpBtn = $('#compare-toggle');
+  cmpBtn.appendChild(icon('splitsquare', 18));
+  cmpBtn.setAttribute('aria-pressed', 'false');
+  cmpBtn.onclick = () => setSplit(!viewer.split);
   const setBtn = $('#open-settings');
   setBtn.appendChild(icon('settings', 18));
   setBtn.onclick = () => openSettings();
