@@ -700,7 +700,7 @@ export const MODELS = [
     runtime: 'ONNX Runtime',
     params: 'n/a',
     release: '2024',
-    note: 'Learned white balance. Small enough for WASM.',
+    note: 'Predicts 42 Adobe Camera Raw settings (1x42 output), not an image: the lab shows the values and says a Camera Raw renderer is needed to apply them.',
   },
   {
     id: 'deepwb',

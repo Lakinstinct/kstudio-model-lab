@@ -215,36 +215,26 @@ export async function runLumaWB(model, bitmap, onProgress) {
   }
   if (!res) throw lastErr || new Error('LumaWB could not run at any size');
   const o = res.o;
-  const t = res.t;
-  const n = res.n;
-  const oh = o.dims[2],
-    ow = o.dims[3];
   const side = res.side;
   log('info', `lumawb ran at ${side}x${side}`);
-  const ch = ow * oh;
-  let gr = 0,
-    gg = 0,
-    gb = 0,
-    ir = 0,
-    ig = 0,
-    ib = 0;
-  for (let i = 0; i < ch; i++) {
-    gr += o.data[i];
-    gg += o.data[ch + i];
-    gb += o.data[2 * ch + i];
-    ir += t[i];
-    ig += t[n + i];
-    ib += t[2 * n + i];
+  // The model card is explicit: input image [1,3,448,448] RGB in [0,1], output "acr" [1,42] —
+  // 42 normalised Adobe Camera Raw slider values, not an image. Turning them into pixels needs a
+  // Camera Raw renderer, which this lab does not have. So the result is the values themselves,
+  // reported as they are, instead of a correction invented from the numbers.
+  if (o.dims.length === 2 && o.dims[1] === 42) {
+    const vals = Array.from(o.data, (v) => Number(v.toFixed(4)));
+    const rows = [];
+    for (let i = 0; i < vals.length; i += 6) rows.push(vals.slice(i, i + 6).join(', '));
+    const text =
+      '42 Camera Raw settings (normalised, in the order the model card lists them):\n' +
+      rows.join('\n') +
+      '\n\nApplying these needs a Camera Raw renderer. This lab does not render them, so there is no corrected image from this model.';
+    log('info', `lumawb predicted ${vals.length} Camera Raw settings (no image output)`);
+    return { text, meta: { acr: vals, out: '1x42' } };
   }
-  const gains = [gr / (ir || 1), gg / (ig || 1), gb / (ib || 1)];
-  const { c, ctx, img } = getData(bitmap);
-  applyGains(
-    img,
-    gains.map((g) => Math.max(0.5, Math.min(2, g))),
+  throw new Error(
+    `KSL-COLOUR-853 unexpected LumaWB output shape ${o.dims.join('x')}: this export should return 1x42 Camera Raw settings`,
   );
-  ctx.putImageData(img, 0, 0);
-  log('info', `lumawb gains ${gains.map((g) => g.toFixed(2)).join(' / ')}`);
-  return { display: c, meta: { gains: gains.map((g) => +g.toFixed(3)), out: `${ow}x${oh}` } };
 }
 
 export async function runColour(model, bitmap, onProgress) {
