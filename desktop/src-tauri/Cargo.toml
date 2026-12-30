@@ -1,6 +1,6 @@
 [package]
 name = "kstudio-labs"
-version = "0.1.0"
+version = "1.0.1"
 description = "KStudio Labs: offline model lab"
 edition = "2021"
 

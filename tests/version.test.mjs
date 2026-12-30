@@ -19,7 +19,7 @@ assert.equal(conf.version, semver, 'tauri.conf.json version disagrees with versi
 assert.equal(`V${semver}`.replace(/\.0$/, ''), display, 'display and semver disagree');
 assert.ok(changelog.includes(`## ${display} —`), `changelog has no "## ${display} —" heading`);
 const firstHeading = (changelog.match(/^## .+$/m) || [''])[0];
-assert.equal(firstHeading, `## ${display} — 2026-12-29`, `changelog leads with "${firstHeading}", not ${display}`);
+assert.equal(firstHeading, `## ${display} — 2026-12-30`, `changelog leads with "${firstHeading}", not ${display}`);
 
 // the top bar chip in both pages must show the same string
 for (const page of ['labs/index.html', 'labs/desktop.html']) {

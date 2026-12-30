@@ -35,8 +35,8 @@ why, and each runs locally so the comparison is honest.
 
 ## Updates
 
-- Current version: **V1.0** (`1.0.0`), one source: `labs/assets/version.js`.
-- Release page: https://github.com/Lakinstinct/kstudio-model-lab/releases/tag/v1.0.0 — installer, install
+- Current version: **V1.0.1** (`1.0.1`), one source: `labs/assets/version.js`.
+- Release page: https://github.com/Lakinstinct/kstudio-model-lab/releases/tag/v1.0.1 — installer, install
   log and the installed app's own window screenshot.
 - Update manifest: https://kstudiolabs-updates.pages.dev/update.json — version, size, sha256 and signature.
   Releases live on their own host; the lab site is not part of the release path.

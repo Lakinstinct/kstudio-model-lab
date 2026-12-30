@@ -2,6 +2,21 @@
 
 Newest first. The default README is the showcase; this file carries the update detail.
 
+## V1.0.1 — 2026-12-30
+
+The version bump for the first build of this branch. `scripts/update-manifest.mjs` refuses to republish
+1.0.0 with different bytes, so this build carries its own version. Nothing is renamed, removed or
+replanned: same tabs, same model rows, same updater.
+
+- Self-test routing: `?selftest=1&model=<id>` switches to the job that owns the model, so a colour or OCR
+  id can no longer silently run the background model and report OK.
+- LumaWB reads the 1x42 Camera Raw output as a valid shape, reports the settings it predicts, and prints
+  the declared input dimensions with each refusal reason instead of inventing a correction.
+- Desktop self-test bar gets its own row, and the result image stays inside its card.
+- CI: the updater proof keeps the manifest server inside the step that runs the app, so the app cannot
+  look for a server that its own step has already killed; the wizard shots install the installer this
+  commit built rather than the older release asset.
+
 ## V1.0 — 2026-12-29
 
 Version numbering restarts here as he asked today: V1.0 now, V1.01, V1.02 next, a major only for a
