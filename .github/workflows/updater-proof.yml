@@ -1,0 +1,196 @@
+name: updater-proof
+
+# Proves the updater end to end on Windows with no secrets and no paid service:
+# a throwaway keypair is generated in the run, V1.0 is built and signed with it, V1.0.1 is built
+# and signed with the same key, V1.0 is installed, the app updates itself from a local static
+# manifest, and the installed exe's version is read back. The production key lives in the vault and
+# is used only by the release workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["labs/updater-proof"]
+
+jobs:
+  proof:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "desktop/src-tauri -> target"
+
+      - name: Make the app self-test and open straight to the lab
+        shell: pwsh
+        run: |
+          $p = 'labs/desktop.html'
+          $html = Get-Content $p -Raw
+          $seed = '<script>try{var k="ksl-settings-v1";var s=JSON.parse(localStorage.getItem(k)||"{}");s.preflightOnStart=false;localStorage.setItem(k,JSON.stringify(s));}catch(e){}</script>'
+          $inject = $seed + '<script>if(!location.search){location.replace("desktop.html?selftest=1&autoupdate=1&model=mediapipe-selfie")}</script>'
+          if ($html -notmatch 'selftest=1') { $html = $html -replace '</head>', "$inject</head>" }
+          Set-Content $p $html -NoNewline
+
+      - name: Throwaway signing keypair
+        shell: pwsh
+        run: |
+          npx --yes "@tauri-apps/cli@2" signer generate -w key -p "" | Out-Null
+          $pub = Get-Content key.pub -Raw
+          "TAURI_SIGNING_PRIVATE_KEY=$PWD\key" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $pub | Out-File -FilePath pubkey.txt -Encoding utf8
+
+      - name: Point the app at a local manifest and set V1.0
+        shell: pwsh
+        run: |
+          $pub = (Get-Content key.pub -Raw).Trim()
+          $c = Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $c.version = '1.0.0'
+          $c.bundle.createUpdaterArtifacts = $true
+          $c | Add-Member -Force -NotePropertyName plugins -NotePropertyValue ([pscustomobject]@{
+            updater = [pscustomobject]@{
+              pubkey = $pub
+              endpoints = @('http://127.0.0.1:8123/update.json')
+              dangerousInsecureTransportProtocol = $true
+              windows = [pscustomobject]@{ installMode = 'passive' }
+            }
+          })
+          $c | ConvertTo-Json -Depth 12 | Set-Content desktop/src-tauri/tauri.conf.json
+
+      - name: Build and sign V1.0
+        working-directory: desktop/src-tauri
+        shell: pwsh
+        run: |
+          npx --yes "@tauri-apps/cli@2" build --bundles nsis 2>&1 | Tee-Object -FilePath ..\..\build-100.log
+          New-Item -ItemType Directory -Force -Path ..\..\dist | Out-Null
+          $nsis = Get-ChildItem target\release\bundle\nsis -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $nsis) { throw "no NSIS setup produced for V1.0" }
+          Copy-Item $nsis.FullName ..\..\dist\KStudio-Labs-1.0-setup.exe -Force
+          Copy-Item "$($nsis.FullName).sig" ..\..\dist\KStudio-Labs-1.0-setup.exe.sig -Force
+          Get-ChildItem ..\..\dist | Select-Object Name, Length
+          "v1.0 $($nsis.Name) $($nsis.Length) bytes" | Out-File ..\..\dist\proof.txt -Append
+
+      - name: Build and sign V1.0.1
+        working-directory: desktop/src-tauri
+        shell: pwsh
+        run: |
+          $c = Get-Content tauri.conf.json -Raw | ConvertFrom-Json
+          $c.version = '1.0.1'
+          $c | ConvertTo-Json -Depth 12 | Set-Content tauri.conf.json
+          # the crate version carries too: with only the config changed, the second build reused the
+          # first bundle and published 1.0.1 over a file that was still 1.0.0
+          $cargo = Get-Content Cargo.toml -Raw
+          $cargo = $cargo -replace '(?m)^version = "0\.1\.0"', 'version = "1.0.1"'
+          $cargo = $cargo -replace '(?m)^version = "1\.0\.0"', 'version = "1.0.1"'
+          Set-Content Cargo.toml $cargo -NoNewline
+          (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          Select-String -Path Cargo.toml -Pattern '^version'
+          npx --yes "@tauri-apps/cli@2" build --bundles nsis 2>&1 | Tee-Object -FilePath ..\..\build-101.log
+          $nsis = Get-ChildItem target\release\bundle\nsis -Filter '*-setup.exe' | Where-Object { $_.Name -like '*1.0.1*' } | Select-Object -First 1
+          if (-not $nsis) {
+            Get-ChildItem target\release\bundle\nsis | Select-Object Name
+            throw "no NSIS setup named 1.0.1 was produced"
+          }
+          Copy-Item $nsis.FullName ..\..\dist\KStudio-Labs-1.0.1-setup.exe -Force
+          Copy-Item "$($nsis.FullName).sig" ..\..\dist\KStudio-Labs-1.0.1-setup.exe.sig -Force
+          "v1.0.1 $($nsis.Name) $($nsis.Length) bytes" | Out-File ..\..\dist\proof.txt -Append
+
+      - name: Publish the manifest the app will read
+        shell: pwsh
+        run: |
+          $sig = (Get-Content dist\KStudio-Labs-1.0.1-setup.exe.sig -Raw).Trim()
+          $size = (Get-Item dist\KStudio-Labs-1.0.1-setup.exe).Length
+          $sha = (Get-FileHash dist\KStudio-Labs-1.0.1-setup.exe -Algorithm SHA256).Hash
+          $m = [pscustomobject]@{
+            version = '1.0.1'
+            notes = 'updater proof build'
+            pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = [pscustomobject]@{
+              'windows-x86_64' = [pscustomobject]@{
+                signature = $sig
+                url = 'http://127.0.0.1:8123/KStudio-Labs-1.0.1-setup.exe'
+                size = $size
+                sha256 = $sha
+              }
+            }
+          }
+          $m | ConvertTo-Json -Depth 8 | Set-Content dist\update.json
+          Copy-Item dist\KStudio-Labs-1.0.1-setup.exe dist\ -ErrorAction SilentlyContinue
+          Get-Content dist\update.json
+
+      - name: Check the published manifest names 1.0.1
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist\update.json)) { throw 'dist/update.json is missing' }
+          $m = Get-Content dist\update.json -Raw | ConvertFrom-Json
+          Write-Host "manifest version: $($m.version)"
+          if ($m.version -ne '1.0.1') { throw "manifest says $($m.version), expected 1.0.1" }
+          $url = $m.platforms.'windows-x86_64'.url
+          Write-Host "manifest url: $url"
+          if (-not $url) { throw 'the manifest has no url for windows-x86_64' }
+          # the file the manifest names must exist where it says it is
+          $local = Join-Path 'dist' (Split-Path $url -Leaf)
+          if (-not (Test-Path $local)) { throw "the manifest names $url but dist has no $(Split-Path $url -Leaf)" }
+
+      - name: Install V1.0 and let it update itself
+        shell: pwsh
+        run: |
+          # The server must live in this step: a process started in an earlier step is killed
+          # when that step ends, and the app then gets "error sending request" with no server.
+          $errLog = Join-Path $PWD 'manifest-server.err.log'
+          $outLog = Join-Path $PWD 'manifest-server.out.log'
+          $srv = Start-Process -FilePath python -ArgumentList '-m','http.server','8123','--directory','dist' `
+                   -WindowStyle Hidden -PassThru -RedirectStandardError $errLog -RedirectStandardOutput $outLog
+          $up = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            if ($srv.HasExited) { break }
+            try {
+              if ((Invoke-WebRequest http://127.0.0.1:8123/update.json -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { $up = $true; break }
+            } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $up) {
+            Get-Content $errLog -ErrorAction SilentlyContinue | Select-Object -Last 20
+            throw 'the manifest server did not answer before the app was launched'
+          }
+          Write-Host 'manifest server up on 127.0.0.1:8123'
+
+          $setup = Resolve-Path dist\KStudio-Labs-1.0-setup.exe
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'KStudio Labs\kstudio-labs.exe'
+          if (-not (Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe' }
+          if (-not (Test-Path $exe)) { $exe = Join-Path ${env:ProgramFiles} 'KStudio Labs\kstudio-labs.exe' }
+          if (-not (Test-Path $exe)) {
+            Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'kstudio-labs.exe' -ErrorAction SilentlyContinue | Select-Object FullName
+            throw 'V1.0 did not install'
+          }
+          $before = (Get-Item $exe).VersionInfo.ProductVersion
+          "installed version before update: $before" | Tee-Object -FilePath dist\proof.txt -Append
+          $proc = Start-Process -FilePath $exe -PassThru
+          # the app checks on open; give the download, the signature check and the passive install time
+          Start-Sleep -Seconds 120
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\dist\after-update.png")
+          $logfile = Join-Path $env:APPDATA 'dev.kstudio.labs\logs'
+          if (Test-Path $logfile) { Get-ChildItem $logfile -Recurse | ForEach-Object { Get-Content $_.FullName -Tail 40 } | Out-File dist\app-log.txt -Append }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $after = (Get-Item $exe).VersionInfo.ProductVersion
+          "installed version after update: $after" | Tee-Object -FilePath dist\proof.txt -Append
+          if ($after -notlike '1.0.1*') { throw "update did not land: still $after" }
+
+      - name: Collect the proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: updater-proof
+          path: |
+            dist/**
+            *.log

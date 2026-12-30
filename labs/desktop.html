@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>KStudio Labs — desktop</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+    <link rel="stylesheet" href="assets/desktop.css" />
+  </head>
+  <body class="dt">
+    <!-- top bar: title, product line, photo, folder, zoom, run, run all -->
+    <header class="dtbar">
+      <div class="dtbrand"><span>K Studio</span> <b>LABS</b></div>
+      <span class="dtline">offline · 8 jobs · 70 models</span>
+      <label class="dtopen">Open photo<input id="file" type="file" accept="image/*" /></label>
+      <span class="dtpath" id="dtpath" title="where model files are kept">cache: browser</span>
+      <span class="dtsaved" id="fileinfo">No photo</span>
+      <span class="dtspacer"></span>
+      <label class="dtzoom">Zoom
+        <select id="loupezoom">
+          <option value="1">1×</option>
+          <option value="2" selected>2×</option>
+          <option value="4">4×</option>
+          <option value="8">8×</option>
+        </select>
+      </label>
+      <button id="dtrun" class="dtbtn">Run</button>
+      <button id="runall" class="dtbtn primary" disabled>Run all in tab</button>
+      <button id="compare-toggle" class="iconbtn" aria-label="Compare" title="Before / after split · Y"></button>
+      <button id="theme-toggle" class="iconbtn" aria-label="Theme"></button>
+      <button id="open-settings" class="iconbtn" aria-label="Settings" title="Settings"></button>
+      <button id="version" class="ver" title="Version">V1.0.1</button>
+    </header>
+
+    <div class="dtgrid">
+      <!-- left: jobs, filters, model rows -->
+      <aside class="dtleft">
+        <div class="dtsechead">Jobs</div>
+        <nav class="dtjobs" id="tabs" role="tablist" hidden></nav>
+        <div class="dtfilters" id="dtfilters">
+          <button class="chip on" data-best="all">all</button>
+          <button class="chip" data-best="portrait">portrait</button>
+          <button class="chip" data-best="group">group</button>
+          <button class="chip" data-best="real scene">real scene</button>
+          <button class="chip" data-best="product">product</button>
+        </div>
+        <select id="bestfilter" class="dthidden" aria-hidden="true">
+          <option value="all">all</option>
+          <option value="portrait">portrait</option>
+          <option value="group">group</option>
+          <option value="real scene">real scene</option>
+          <option value="product">product</option>
+        </select>
+        <div class="dtrowhead"><span id="jobtitle">Job</span><span id="jobnote" class="muted"></span></div>
+        <div class="models dtmodels" id="models"></div>
+        <div class="dtjobrec" id="jobrec"></div>
+        <div class="dtleftfoot">
+          <button id="bestsort">Sort by best-for</button>
+          <button id="clear" disabled>Clear results</button>
+        </div>
+      </aside>
+
+      <!-- middle: original | result, then run detail -->
+      <main class="dtstage" id="main" hidden>
+        <div class="dtpanes">
+          <figure class="dtpane">
+            <figcaption>Original</figcaption>
+            <div id="original" class="origpane"></div>
+          </figure>
+          <figure class="dtpane">
+            <figcaption>Result</figcaption>
+            <div class="results" id="results"></div>
+          </figure>
+        </div>
+        <section class="detail" id="detail">
+          <div class="detailhead">
+            <h3>Run detail</h3>
+            <div class="cropbtns" id="cropbtns">
+              <button data-crop="face" class="active">Face</button>
+              <button data-crop="hair">Hair</button>
+              <button data-crop="text">Print text</button>
+              <button data-crop="centre">Centre</button>
+            </div>
+            <span class="muted" id="crophint">Click any result to move the 100% window.</span>
+          </div>
+          <div class="strip" id="strip">
+            <p class="muted">Run a model to compare detail at 100%.</p>
+          </div>
+          <div class="splitwrap">
+            <div class="splithead">
+              <h3>Compare <span class="tag">Y</span></h3>
+              <span class="muted">Drag the divider. Space taps before/after, hold Space to peek, Escape closes.</span>
+            </div>
+            <div id="split" class="splithost"></div>
+          </div>
+        </section>
+        <section class="notes" id="notes"></section>
+        <div id="maskeditor"></div>
+        <div id="cropbtns-hidden" hidden></div>
+      </main>
+
+      <!-- right: log -->
+      <aside class="dtright" id="logpanel">
+        <div class="dtloghead">
+          <strong>Log</strong>
+          <input id="dtlogfilter" class="dtfilter" placeholder="filter" />
+          <label class="dtfollow"><input id="dtfollow" type="checkbox" checked /> follow</label>
+          <span id="logstate" class="muted"></span>
+        </div>
+        <ol id="loglines" class="loglines dtloglines"></ol>
+        <div class="dtlogfoot">
+          <button id="logcopy" class="small">Copy</button>
+          <button id="logclear" class="small">Clear</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- preflight gate: covers the stage until Continue -->
+    <section class="preflight dtpf" id="preflight" aria-live="polite" hidden>
+      <h2>Preflight <span id="pf-summary" class="pill">running</span></h2>
+      <p class="muted">Measured on every start. Nothing is assumed.</p>
+      <section id="pf-recs" class="pfrecs"></section>
+      <ol id="pf-list" class="pflist"></ol>
+      <div class="pfaactions">
+        <button id="pf-continue" class="primary" disabled>Continue</button>
+        <span id="pf-note" class="muted"></span>
+      </div>
+    </section>
+
+    <span id="backend" hidden></span>
+    <svg id="mascot" hidden viewBox="0 0 24 24"></svg>
+    <dialog id="settings-panel" class="settings"></dialog>
+
+    <script type="module" src="assets/desktop.js"></script>
+    <script type="module" src="assets/app.js"></script>
+  </body>
+</html>

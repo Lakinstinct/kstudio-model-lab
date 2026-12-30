@@ -1,8 +1,9 @@
+import { VERSION, SEMVER, UPDATE_MANIFEST } from './version.js';
 // Settings panel and the three-state theme toggle. Lucide icon paths are inlined so the app
 // works offline; Lucide is ISC licensed.
 import { settings } from './settings.js';
 import { log, pickProviders } from './engines/core.js';
-import { MODELS, withMeta } from './engines/models.js';
+import { MODELS, JOBS, withMeta } from './engines/models.js';
 import { runPreflight } from './engines/preflight.js';
 
 const ICONS = {
@@ -294,7 +295,7 @@ export async function openSettings() {
         s.output.format,
         (v) => settings.set({ output: { ...settings.get().output, format: v } }),
       ),
-      'Used when a result is saved.',
+      'Used when you press Save on a result.',
     ),
   );
   const q = document.createElement('input');
@@ -311,9 +312,9 @@ export async function openSettings() {
       'Folder',
       Object.assign(document.createElement('span'), {
         className: 'muted',
-        textContent: 'the browser download folder, or the app data folder on desktop',
+        textContent: 'your Downloads folder',
       }),
-      'The desktop build saves to its own folder; the browser cannot choose a path.',
+      'Save puts the file in your Downloads folder. Neither a browser nor the app window can be given a path from here, so this is not a setting you can change.',
     ),
   );
   host.appendChild(out);
@@ -372,13 +373,54 @@ export async function openSettings() {
       'Clearing the log asks for this four-digit PIN. Without it the Clear button refuses.',
     ),
   );
+  const bugId = () => {
+    try {
+      return sessionStorage.getItem('ksl-bug-id') || 'KSL-unknown';
+    } catch {
+      return 'KSL-unknown';
+    }
+  };
+  logs.appendChild(
+    button(
+      'Report a bug',
+      async () => {
+        const id = bugId();
+        const header = [
+          `bug id: ${id}`,
+          `project: KStudio Labs`,
+          `version: ${VERSION} (${SEMVER})`,
+          `when: ${new Date().toISOString()}`,
+          'what happened: ',
+          '',
+          '--- log ---',
+        ];
+        const body = header.concat((globalThis.__logLines || []).map((l) => l.line)).join('\n');
+        try {
+          await navigator.clipboard.writeText(body);
+          updOut.textContent = '';
+          logs.querySelector('.bugstate')?.remove();
+          const note = document.createElement('div');
+          note.className = 'muted bugstate';
+          note.textContent = `copied a bug report for ${id} — paste it into the report`;
+          logs.appendChild(note);
+        } catch {
+          const note = document.createElement('div');
+          note.className = 'muted bugstate';
+          note.textContent = `clipboard blocked; the bug id is ${id}`;
+          logs.appendChild(note);
+        }
+      },
+      'bug',
+    ),
+  );
   logs.appendChild(
     button(
       'Mail a copy',
       () => {
         const lines = (globalThis.__logLines || []).map((l) => l.line).join('\n');
+        const subject = encodeURIComponent(`KStudio Labs ${VERSION} log · ${bugId()}`);
         const body = encodeURIComponent(lines.slice(0, 1800));
-        location.href = `mailto:?subject=KStudio Labs log ${new Date().toISOString()}&body=${body}`;
+        location.href = `mailto:?subject=${subject}&body=${body}`;
       },
       'file',
     ),
@@ -433,7 +475,7 @@ export async function openSettings() {
   const upd = section('Updates', 'refresh');
   const ver = document.createElement('div');
   ver.className = 'muted';
-  ver.textContent = 'current: 0.1.0';
+  ver.textContent = `current: ${VERSION}`;
   upd.appendChild(row('Version', ver, 'The desktop build reports the installer version.'));
   const updOut = document.createElement('div');
   updOut.className = 'muted';
@@ -442,14 +484,21 @@ export async function openSettings() {
       'Check now',
       async () => {
         updOut.textContent = 'checking…';
+        // The same source the app's own updater reads: the published manifest, compared with the
+        // version this build reports, never a hard-coded number.
         try {
-          const r = await fetch('./version.json', { cache: 'no-store' });
+          const r = await fetch(UPDATE_MANIFEST, { cache: 'no-store' });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const j = await r.json();
-          updOut.textContent =
-            j.version === '0.1.0' ? 'up to date' : `newer version published: ${j.version}`;
+          const target = j && j.version ? String(j.version) : '';
+          if (!target) throw new Error('manifest has no version');
+          const newer = compareSemver(target, SEMVER) > 0;
+          const plate = j.platforms && j.platforms['windows-x86_64'];
+          updOut.textContent = newer
+            ? `newer version published: ${target}${plate && plate.size ? ` · ${(plate.size / 1048576).toFixed(1)} MB` : ''}${plate && plate.sha256 ? ` · sha256 ${plate.sha256.slice(0, 16)}…` : ''}`
+            : `up to date (${VERSION})`;
         } catch (e) {
-          updOut.textContent = `no update feed reachable (${String(e.message || e)})`;
+          updOut.textContent = `could not read the update manifest (${String(e.message || e)})`;
         }
       },
       'refresh',
@@ -458,10 +507,46 @@ export async function openSettings() {
   upd.appendChild(updOut);
   host.appendChild(upd);
 
+  // 8b. Modules: every job can be hidden without touching the others. Nothing is uninstalled and
+  // nothing is deleted; a hidden module simply stops appearing in the jobs list and in Run all.
+  const mods = section('Modules', 'check');
+  mods.appendChild(
+    row(
+      'Show these',
+      Object.assign(document.createElement('span'), {
+        className: 'muted',
+        textContent: 'unticked modules are hidden from the jobs list',
+      }),
+      'Hiding a module keeps its models in the manifest and keeps its results; it only stops it being shown and run.',
+    ),
+  );
+  const modState = () => settings.get().modules || {};
+  for (const job of JOBS) {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = modState()[job.id] !== false;
+    cb.onchange = () => {
+      const next = { ...modState(), [job.id]: cb.checked };
+      const shown = JOBS.filter((j) => next[j.id] !== false);
+      if (!shown.length) {
+        cb.checked = true;
+        return;
+      }
+      settings.set({ modules: next });
+      log('info', `${job.label}: ${cb.checked ? 'shown' : 'hidden'}`);
+      globalThis.__app?.refreshJobs?.();
+    };
+    mods.appendChild(row(job.label, cb, job.note));
+  }
+  host.appendChild(mods);
+
   // 9. About
   const about = section('About', 'info');
   about.appendChild(
-    row('Version', Object.assign(document.createElement('span'), { textContent: '0.1.0' })),
+    row('Version', Object.assign(document.createElement('span'), { textContent: VERSION })),
+  );
+  about.appendChild(
+    row('Build', Object.assign(document.createElement('span'), { textContent: SEMVER })),
   );
   const licLink = document.createElement('a');
   licLink.href = './NOTICE.md';
@@ -505,4 +590,15 @@ async function refreshCacheInfo(node) {
   } catch {
     node.textContent = 'cache not available in this browser';
   }
+}
+
+// 1.0.1 > 1.0.0, compared part by part so a manifest can never be read as newer by string order.
+function compareSemver(a, b) {
+  const pa = String(a).replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
+  const pb = String(b).replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
 }

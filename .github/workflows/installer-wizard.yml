@@ -1,0 +1,223 @@
+name: installer-wizard-shots
+
+# Captures the NSIS wizard pages and a clean post-update window shot.
+# Run by hand (or from a task wake). Never deploys anything.
+
+on:
+  workflow_dispatch:
+  push:
+    # Workflow files that exist only on a non-default branch cannot be
+    # dispatched through the API (GitHub registers them from main), so the
+    # job also runs when this file itself changes on a branch.
+    branches: [labs/updater-proof]
+    paths: ['.github/workflows/installer-wizard.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  wizard:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the installer built from this commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force -Path shots, built | Out-Null
+          # The release asset is an older build. Install the installer this branch just
+          # built, so the screenshots show the code in this commit, not the last release.
+          # Wait for the build of THIS commit, not the newest successful one on the branch:
+          # a screenshot of an older commit is not proof of this code.
+          $deadline = (Get-Date).AddMinutes(22)
+          $run = $null
+          while (-not $run -and (Get-Date) -lt $deadline) {
+            $runs = gh run list --workflow=windows.yml --branch=${{ github.ref_name }} --limit 20 `
+                      --json databaseId,headSha,conclusion | ConvertFrom-Json
+            $mine = $runs | Where-Object { $_.headSha -eq $env:GITHUB_SHA -and $_.conclusion -eq 'success' } |
+                    Select-Object -First 1
+            if ($mine) { $run = $mine.databaseId; break }
+            Write-Host "no successful build for $env:GITHUB_SHA yet; waiting 30 s"
+            Start-Sleep -Seconds 30
+          }
+          if (-not $run) { throw "no successful windows-build for $env:GITHUB_SHA within 22 minutes" }
+          gh run download $run --name kstudio-labs-windows-inno --dir built
+          $exe = (Get-ChildItem -Path built -Recurse -Filter '*-setup.exe' | Select-Object -First 1).FullName
+          if (-not $exe) { throw 'the build artifact has no setup exe' }
+          "INSTALLER=$exe" | Out-File -Append $env:GITHUB_ENV
+          Get-FileHash $exe -Algorithm SHA256 | Format-List
+
+      - name: Capture the wizard pages
+        shell: pwsh
+        run: |
+          # Name each shot from the text the wizard actually shows, not from the key
+          # we pressed: this wizard has no licence page (tauri.conf.json sets no
+          # bundle.licenseFile), so a fixed click list would mislabel every page.
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Win32 {
+            [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+          "@
+          # Hide this step's console so it does not sit behind the wizard in the shots.
+          $null = [Win32]::ShowWindow([Win32]::GetConsoleWindow(), 0)
+
+          $seen = @{}
+          $prevHash = ''
+          function PageText($procId) {
+            try {
+              $root = [System.Windows.Automation.AutomationElement]::RootElement
+              $cond = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $procId)
+              $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+              if (-not $win) { return '' }
+              $tc = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Text)
+              $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tc)
+              $parts = @()
+              foreach ($e in $all) { if ($e.Current.Name) { $parts += $e.Current.Name } }
+              return ($parts -join ' | ')
+            } catch { return '' }
+          }
+          function Slug([string]$t) {
+            if (-not $t) { return '' }
+            $parts = ($t -split '\|') | ForEach-Object { $_.Trim() } |
+                     Where-Object { $_ -and $_ -notmatch 'Nullsoft Install System' -and $_.Length -ge 6 }
+            $first = @($parts)[0]
+            if (-not $first) { return '' }
+            $slug = ($first.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
+            if ($slug.Length -gt 44) { $slug = $slug.Substring(0, 44).Trim('-') }
+            return $slug
+          }
+          function WindowRect([int]$procId) {
+            $h = (Get-Process -Id $procId -ErrorAction SilentlyContinue).MainWindowHandle
+            if (-not $h -or $h -eq [IntPtr]::Zero) { return $null }
+            $r = New-Object Win32+RECT
+            if (-not [Win32]::GetWindowRect($h, [ref]$r)) { return $null }
+            return @{ Left = $r.Left; Top = $r.Top; Width = ($r.Right - $r.Left); Height = ($r.Bottom - $r.Top) }
+          }
+          function Shot([string]$label, [int]$procId) {
+            $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+            $hash = [BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($ms.ToArray()))
+            $ms.Dispose(); $g.Dispose(); $bmp.Dispose()
+            if ($hash -eq $prevHash) {
+              throw "two consecutive captures are pixel identical ($label): the click did not change the page"
+            }
+            $script:prevHash = $hash
+            $text = PageText $procId
+            Write-Host "PAGE TEXT [$label]: $text"
+            $slug = Slug $text
+            if (-not $slug) { $slug = $label }
+            $name = "{0:D2}-{1}" -f ($script:seen.Count + 1), $slug
+            if ($script:seen.ContainsKey($name)) { $name = "$name-b" }
+            $script:seen[$name] = $true
+            $path = Join-Path $PWD "shots/$name.png"
+            $full = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+            $g2 = [System.Drawing.Graphics]::FromImage($full)
+            $g2.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $full.Size)
+            $g2.Dispose()
+            # Crop to the wizard window itself: the capture then contains the wizard and
+            # nothing else, whatever else is on the desktop.
+            $wr = WindowRect $procId
+            if ($wr -and $wr.Width -gt 200 -and $wr.Height -gt 150) {
+              $crop = New-Object System.Drawing.Rectangle 0, 0, $wr.Width, $wr.Height
+              $piece = $full.Clone($crop, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+              $piece.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+              $piece.Dispose()
+              Write-Host "saved $path (cropped to the window $($wr.Width)x$($wr.Height))"
+            } else {
+              $full.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+              Write-Host "saved $path (full screen: window rect not available)"
+            }
+            $full.Dispose()
+          }
+
+          $ws = New-Object -ComObject WScript.Shell
+          $p = Start-Process -FilePath $env:INSTALLER -PassThru
+          Start-Sleep -Seconds 6
+          $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 800
+          Shot 'start' $p.Id
+
+          # Advance and capture until the wizard closes. Enter takes the default
+          # button, which is Next on every page this wizard actually has.
+          $deadline = (Get-Date).AddMinutes(5)
+          while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
+            $null = $ws.AppActivate($p.Id)
+            Start-Sleep -Milliseconds 600
+            $ws.SendKeys('{ENTER}')
+            Start-Sleep -Seconds 3
+            if ($p.HasExited) { break }
+            $null = $ws.AppActivate($p.Id); Start-Sleep -Milliseconds 500
+            Shot 'advance' $p.Id
+          }
+          Write-Host "wizard exited: $($p.HasExited)"
+          Get-ChildItem shots | Select-Object Name, Length
+
+      - name: Launch the installed app and shoot the window
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          # Read the install directory from the uninstall entry the installer wrote.
+          $entry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+                   ForEach-Object { Get-ItemProperty $_.PSPath } |
+                   Where-Object { $_.DisplayName -like 'KStudio Labs*' } | Select-Object -First 1
+          if (-not $entry) { throw 'no KStudio Labs uninstall entry: the install did not register' }
+          $dir = "$($entry.InstallLocation)".Trim('"')
+          Write-Host "install location from registry: $dir"
+          # The exe name inside the install directory is not assumed either.
+          $exe = Get-ChildItem -Path $dir -Filter '*.exe' -File -ErrorAction SilentlyContinue |
+                 Where-Object { $_.Name -notmatch '^unins' } | Select-Object -First 1
+          if (-not $exe) {
+            Get-ChildItem -Path $dir -Recurse -ErrorAction SilentlyContinue | Select-Object FullName
+            throw "no app exe found under $dir"
+          }
+          $exe = $exe.FullName
+          Write-Host "installed exe: $exe"
+          # The window opens at its configured default (1280x900). Do not maximise it.
+          $app = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 14
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Win32b {
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+          "@
+          $h = (Get-Process -Id $app.Id).MainWindowHandle
+          $r = New-Object Win32b+RECT
+          $null = [Win32b]::GetWindowRect($h, [ref]$r)
+          $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
+          Write-Host "app window: ${w}x${ht} at $($r.Left),$($r.Top)"
+          $bmp = New-Object System.Drawing.Bitmap $w, $ht
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+          $bmp.Save((Join-Path $PWD 'shots/06-installed-window.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          if ($w -lt 900) { Write-Warning "window is narrower than the default 1280: the runner screen is only $($env:GITHUB_ACTIONS)" }
+          "APP_PID=$($app.Id)" | Out-File -Append $env:GITHUB_ENV
+          Write-Host "app started, title: $((Get-Process -Id $app.Id).MainWindowTitle)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-wizard-shots
+          path: shots/
+          if-no-files-found: warn

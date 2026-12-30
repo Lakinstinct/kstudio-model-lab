@@ -1,0 +1,78 @@
+name: lumawb-proof
+
+# Proves the LumaWB colour model on the Windows runner: the same web assets the app
+# loads, driven in headless Edge, with the self-test hook that runs one model on the
+# bundled photo. The job fails unless the page reports SELFTEST OK.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [labs/updater-proof]
+    paths:
+      - '.github/workflows/lumawb-proof.yml'
+      - 'labs/assets/**'
+      - 'tools/ci/lumawb.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  lumawb:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run LumaWB in headless Edge
+        shell: pwsh
+        run: |
+          $edge = @(
+            "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $edge) { throw 'Edge not found on the runner' }
+          Write-Host "edge: $edge"
+          # The server must live in this step: a background job from an earlier step is
+          # killed when that step ends, and then the page never loads.
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          $server = Start-Process -FilePath 'python' -ArgumentList @('-m','http.server','8123','--directory','labs') -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          $code = (Invoke-WebRequest 'http://127.0.0.1:8123/desktop.html' -UseBasicParsing -TimeoutSec 10).StatusCode
+          Write-Host "server answered $code"
+          $profile = Join-Path $PWD 'edge-profile'
+          $proc = Start-Process -FilePath $edge -PassThru -ArgumentList @(
+            '--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1280,900',
+            "--user-data-dir=$profile", '--remote-debugging-port=9222', 'about:blank'
+          )
+          Start-Sleep -Seconds 4
+          $env:LIMIT_MS = '300000'
+          node tools/ci/lumawb.mjs
+          if ($LASTEXITCODE -ne 0) { throw "self-test did not pass (exit $LASTEXITCODE)" }
+          Stop-Process -Id $proc.Id -ErrorAction SilentlyContinue
+          Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+          Get-ChildItem shots | Select-Object Name, Length
+          Write-Host 'the proof is the banner asserted above; the screenshot is a separate, non-blocking step'
+          exit 0
+
+      - name: Screenshot (non-blocking)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $edge = @(
+            "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          $server = Start-Process -FilePath 'python' -ArgumentList @('-m','http.server','8123','--directory','labs') -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          & $edge --headless=new --no-sandbox --disable-gpu --window-size=1280,900 `
+            "--user-data-dir=$PWD\edge-profile2" "--screenshot=$PWD\shots\lumawb.png" `
+            'http://127.0.0.1:8123/desktop.html?selftest=1&model=lumawb' 2>&1 | Out-String | Write-Host
+          Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lumawb-proof
+          path: shots/
+          if-no-files-found: warn

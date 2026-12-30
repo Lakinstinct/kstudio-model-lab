@@ -89,7 +89,7 @@ export function recommendFor(job, hw, preflight, bench) {
       job,
       label: JOB_LABEL[job] || job,
       pick: null,
-      why: 'nothing on this build can run in this job: every row is non-commercial, gated or paid',
+      why: `nothing on this build can run in ${JOB_LABEL[job] || job}: every row needs something this build cannot give it (a licence, an access grant, a key, or more memory than the machine has) — the rows below say which`,
       runnerUp: null,
       avoid: null,
     };

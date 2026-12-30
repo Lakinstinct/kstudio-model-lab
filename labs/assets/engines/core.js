@@ -24,7 +24,11 @@ export function loadORT() {
         return;
       }
       ort.env.wasm.wasmPaths = CDN;
-      ort.env.wasm.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1));
+      // Inference runs in a worker, so a model cannot freeze the window while it works. Threads
+      // stay at one because multi-threaded wasm needs SharedArrayBuffer, which needs cross-origin
+      // isolation the app does not have.
+      ort.env.wasm.proxy = true;
+      ort.env.wasm.numThreads = 1;
       ort.env.logLevel = 'error';
       resolve(ort);
     };

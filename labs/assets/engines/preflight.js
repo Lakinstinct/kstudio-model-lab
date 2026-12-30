@@ -24,7 +24,11 @@ export function canRun(model, preflight) {
     return { ok: false, why: 'blocked: paid or API-keyed, needs his key and his word' };
   if (m.needs === 'too-heavy')
     return { ok: false, why: `blocked: ${m.sizeLabel} needs more memory than this machine has` };
-  if (!pinFor(m))
+  // A pin only means something when a file is downloaded. A model that runs from code already in
+  // the build (ImageTracer, the white-balance algorithms) has no weight file to check, and asking
+  // it for a hash blocked the whole Vectorize and Colour job for no reason.
+  const downloads = Boolean(m.url || (m.files && m.files.length));
+  if (downloads && !pinFor(m))
     return {
       ok: false,
       why: 'blocked: no pinned sha256 for this weight file, so its integrity cannot be checked',

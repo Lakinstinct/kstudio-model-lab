@@ -1,4 +1,4 @@
-import { JOBS, MODELS, modelsFor, NEEDS_LABEL } from './engines/models.js';
+import { JOBS, MODELS, modelsFor, NEEDS_LABEL, modelById } from './engines/models.js';
 import { runPreflight, canRun as checkCanRun } from './engines/preflight.js';
 import { readHardware, recommendAll } from './recommend.js';
 import { probeBackends, loadFor, mergeResult, tierOf, failedIds, BENCH_PHOTOS } from './bench.js';
@@ -7,7 +7,10 @@ import { applyTheme, cycleTheme, openSettings, icon } from './ui-settings.js';
 import { viewer, attachLoupe, renderSplit, setBefore } from './viewer.js';
 import { logSink, log, fmtBytes } from './engines/core.js';
 
-export const VERSION = 'V1.01';
+import { VERSION, SEMVER } from './version.js';
+import { startUpdater } from './updater.js';
+import { restoreSession, startSession } from './session.js';
+export { VERSION };
 import { runSeg } from './engines/seg.js';
 import { runUpscale } from './engines/upscale.js';
 import { runYunet, runMediaPipeFace, passportCrop } from './engines/face.js';
@@ -35,6 +38,15 @@ const state = {
   bench: {},
 };
 
+// Failure codes on the web side, in the same shape the desktop build uses (KSL-CRASH-####,
+// E-MDL-###). One code per failure class so a report can name it instead of quoting a paragraph.
+export function failCode(area, detail) {
+  const s = `${area}:${detail}`;
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1000;
+  return `KSL-${area.toUpperCase()}-${String(h).padStart(3, '0')}`;
+}
+
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -44,6 +56,19 @@ const el = (tag, cls, text) => {
 };
 
 /* ---------- log ---------- */
+// deb-1: every session carries a bug id and the project name, so a log pasted into a report can be
+// matched to a build and a run without asking which one it was.
+const BUG_ID = (() => {
+  const key = 'ksl-bug-id';
+  const have = sessionStorage.getItem(key);
+  if (have) return have;
+  const d = new Date().toISOString().slice(0, 10);
+  const r = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const id = `KSL-${d}-${r}`;
+  sessionStorage.setItem(key, id);
+  return id;
+})();
+export const PROJECT = 'KStudio Labs';
 const logLines = [];
 logSink.fn = (level, msg) => {
   const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
@@ -72,10 +97,17 @@ function refreshMascot() {
 }
 
 /* ---------- tabs ---------- */
+// A hidden module is not drawn and not run. Nothing is removed from the manifest.
+function shownJobs() {
+  const mods = settings.get().modules || {};
+  const list = JOBS.filter((j) => mods[j.id] !== false);
+  return list.length ? list : JOBS;
+}
+
 function buildTabs() {
   const nav = $('#tabs');
   nav.innerHTML = '';
-  for (const job of JOBS) {
+  for (const job of shownJobs()) {
     const b = el('button', null, job.label);
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', String(job.id === state.job));
@@ -242,8 +274,17 @@ export function fitFor(model) {
   const disk = /disk ([\d.]+) (GB|MB)/.exec(m.mem || '');
   const diskMB = disk ? (disk[2] === 'GB' ? Number(disk[1]) * 1024 : Number(disk[1])) : 0;
   // Peak RAM: measured where measured; otherwise the weight file plus a working set, marked as an estimate.
-  const needMB = measured ? Number(measured[1]) : diskMB ? Math.round(diskMB * 2.5 + 350) : 0;
+  const needMB = measured ? Number(measured[1]) : diskMB ? Math.round(diskMB * 2.5 + 350) : null;
   const estimated = !measured;
+  // No figure is not the same as no memory: say unknown rather than "about 0 MB".
+  if (needMB == null)
+    return {
+      verdict: 'unknown',
+      needMB: null,
+      haveMB: (navigator.deviceMemory || 0) * 1024,
+      estimated: false,
+      why: 'no memory figure recorded for this model',
+    };
   const haveMB = (navigator.deviceMemory || 0) * 1024;
   const cores = navigator.hardwareConcurrency || 1;
   if (!haveMB)
@@ -326,7 +367,16 @@ async function runModel(model, _opts = {}) {
         model.kind === 'mediapipe-face'
           ? await runMediaPipeFace(model, state.bitmap)
           : await runYunet(model, state.bitmap, onProgress);
-      if (!det.dets.length) throw new Error('no face found');
+      if (!det.dets.length) {
+        // Say what the detector saw and why this photo cannot pass, instead of a bare "no face found".
+        const bmp = state.bitmap;
+        const where = /selftest/i.test(String(state.fileName || ''))
+          ? ' The built-in self-test photo is a close-up of an ear, so this is the expected result on it, not a broken model: try a portrait.'
+          : '';
+        throw new Error(
+          `no face found in ${bmp ? `${bmp.width}x${bmp.height}` : 'this photo'} (${det.dets.length} detections).${where}`,
+        );
+      }
       const crop = passportCrop(state.bitmap, det.dets[0], state.preset);
       res = { display: crop.canvas, meta: { ...crop.meta, found: det.dets.length, ...det.meta } };
     } else if (model.job === 'colour') {
@@ -357,7 +407,9 @@ async function runModel(model, _opts = {}) {
       }`,
     );
   } catch (err) {
-    const msg = String(err && err.message ? err.message : err);
+    const raw = String(err && err.message ? err.message : err);
+    const code = failCode(model.job, raw);
+    const msg = `${code} ${raw}`;
     const ms = Math.round(performance.now() - t0);
     state.results.set(model.id, { error: msg, ms, model });
     setModelState(model, 'failed', 'var(--bad)');
@@ -376,6 +428,13 @@ async function runModel(model, _opts = {}) {
   }
 }
 
+function refreshJobs() {
+  const jobs = shownJobs();
+  if (!jobs.some((j) => j.id === state.job)) state.job = jobs[0].id;
+  buildTabs();
+  renderPanel();
+}
+
 async function runAll() {
   const models = modelsFor(state.job).filter((m) => m.runnable !== false);
   log('info', `run all: ${models.length} runnable models in ${state.job}`);
@@ -388,6 +447,41 @@ async function runAll() {
 }
 
 /* ---------- results ---------- */
+// Save the result with the format and quality from Settings. The name carries the photo and the
+// model, so two runs of different models on the same photo never overwrite each other.
+export function saveResult(id) {
+  const r = state.results.get(id);
+  if (!r || !r.display) {
+    log('warn', 'nothing to save: run this model first');
+    return false;
+  }
+  const { format = 'png', quality = 0.92 } = settings.get().output || {};
+  const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+  const ext = format === 'jpeg' ? 'jpg' : format;
+  const base = String(state.fileName || 'photo').replace(/\.[^.]+$/, '');
+  const name = `${base}-${r.model.id}.${ext}`;
+  r.display.toBlob(
+    (blob) => {
+      if (!blob) {
+        log('warn', `could not encode ${name}`);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      log('ok', `saved ${name} (${format}, ${fmtBytes(blob.size)})`);
+    },
+    mime,
+    format === 'png' ? undefined : Number(quality),
+  );
+  return true;
+}
+
 function renderResults() {
   const host = $('#results');
   host.innerHTML = '';
@@ -401,6 +495,15 @@ function renderResults() {
     const head = el('div', 'thead');
     head.appendChild(el('span', null, r.model.name));
     head.appendChild(el('span', 'ms', r.error ? 'failed' : `${r.ms} ms`));
+    if (!r.error && r.display) {
+      const save = el('button', 'save', 'Save');
+      save.title = 'Save this result with the format and quality from Settings';
+      save.onclick = (ev) => {
+        ev.stopPropagation();
+        saveResult(r.model.id);
+      };
+      head.appendChild(save);
+    }
     tile.appendChild(head);
     const body = el('div', 'body checker');
     if (r.error) {
@@ -724,16 +827,30 @@ function buildMaskEditor() {
 async function loadFile(file) {
   const bmp = await createImageBitmap(file);
   state.bitmap = bmp;
+  state.fileName = file.name;
   state.results.clear();
   state.mask = null;
   $('#fileinfo').textContent = `${file.name} · ${bmp.width}x${bmp.height} · ${fmtBytes(file.size)}`;
   log('info', `photo loaded: ${file.name} ${bmp.width}x${bmp.height}`);
+  // a downscaled copy, so a reload can bring the photo back without storing megabytes
+  try {
+    const cv = document.createElement('canvas');
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    cv.width = Math.round(bmp.width * k);
+    cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    state.photoData = cv.toDataURL('image/jpeg', 0.85);
+  } catch {
+    state.photoData = null;
+  }
   renderPanel();
   buildMaskEditor();
 }
 
 /* ---------- boot ---------- */
 async function boot() {
+  // bring back the last run before anything is drawn, so a reload does not look like a fresh start
+  await restoreSession(state, log, modelById);
   buildTabs();
   renderPanel();
   $('#file').addEventListener('change', (e) => {
@@ -837,10 +954,14 @@ async function boot() {
     'info',
     `runtime ready: ${p.backend}; onnxruntime-web ${(await import('./engines/core.js')).ORT_VERSION}`,
   );
+  log('info', `running ${VERSION} (${SEMVER})`);
+  log('info', `project ${PROJECT} · bug id ${BUG_ID} · log: this session, restored after a reload`);
   setMascot('idle');
   window.__app = {
     state,
     runModel,
+    saveResult,
+    refreshJobs,
     runAll,
     loadFile,
     setJob: (id) => {
@@ -943,15 +1064,37 @@ async function selftest() {
   const modelId = params.get('model') || 'mediapipe-selfie';
   const banner = document.createElement('div');
   banner.id = 'selftest';
+  // The desktop layout is fixed-position (bar at top 0, grid under it), so a fixed banner
+  // would sit on top of the toolbar. Publish the banner height as a CSS variable and let the
+  // bar and the grid start below it: the bar keeps its own row and nothing is clipped under it.
   banner.style.cssText =
     'position:fixed;left:0;right:0;top:0;z-index:99;background:#1d3a55;color:#e8eaed;padding:8px 12px;font:13px ui-monospace,monospace';
   banner.textContent = `selftest: loading ${modelId}`;
   document.body.appendChild(banner);
+  const publishBannerHeight = () => {
+    document.body.style.setProperty('--selftest-h', `${banner.offsetHeight}px`);
+  };
+  publishBannerHeight();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(publishBannerHeight).observe(banner);
+  window.addEventListener('resize', publishBannerHeight);
   try {
     const res = await fetch('./assets/selftest-photo.jpg');
     const blob = await res.blob();
     await loadFile(new File([blob], 'selftest-photo.jpg', { type: 'image/jpeg' }));
-    const m = modelsFor(state.job).find((x) => x.id === modelId) || modelsFor('bg')[0];
+    // The model can live in another job: find the job that has it and switch to it,
+    // otherwise a colour model would silently fall back to the background one.
+    let m = modelsFor(state.job).find((x) => x.id === modelId);
+    if (!m) {
+      for (const j of JOBS) {
+        const hit = modelsFor(j.id).find((x) => x.id === modelId);
+        if (hit) {
+          window.__app.setJob(j.id);
+          m = hit;
+          break;
+        }
+      }
+    }
+    if (!m) m = modelsFor('bg')[0];
     await runModel(m);
     const r = state.results.get(m.id);
     banner.textContent =
@@ -1007,6 +1150,9 @@ async function preflightGate() {
       `backend probe: ${state.backend.backend} (${state.backend.code}) ${state.backend.detail}`,
     );
     state.recs = recommendAll(state.hw, report, state.bench);
+    // the per-job line under the job list is drawn before the recommendation exists, so draw it
+    // again the moment it does
+    renderJobRec();
     const box = $('#pf-recs');
     if (box) {
       box.innerHTML = '';
@@ -1147,6 +1293,8 @@ boot().then(() => {
   }
   if (params.has('selftest')) selftest();
   globalThis.__kslMeasure = measureModel;
+  startSession(window.__app);
+  startUpdater();
   installCrashCapture();
   installVersionTaps();
 });

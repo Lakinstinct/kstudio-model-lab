@@ -156,9 +156,23 @@ function autoTone(bitmap) {
   return { display: c, meta: { lo, hi } };
 }
 
-export async function runLumaWB(model, bitmap, onProgress) {
-  const { session, ort } = await getSession(model, onProgress);
-  const side = 256;
+// The side the model actually declares, then the sizes we know this export family uses. The old
+// fixed 256 failed on every run with "input 256, expected 448"; the declared shape wins, and a
+// dimension error moves to the next candidate instead of failing the row.
+function sideCandidates(session) {
+  const out = [];
+  try {
+    const dims = session.inputMetadata && session.inputMetadata[0] && session.inputMetadata[0].dimensions;
+    const h = Array.isArray(dims) ? dims[2] : null;
+    if (typeof h === 'number' && h > 0) out.push(h);
+  } catch {
+    /* metadata is optional; the candidates below still cover it */
+  }
+  for (const s of [448, 256, 512]) if (!out.includes(s)) out.push(s);
+  return out;
+}
+
+async function runLumaWBAt(session, ort, bitmap, side) {
   const small = canvasOf(side, side);
   const sctx = small.getContext('2d', { willReadFrequently: true });
   sctx.drawImage(bitmap, 0, 0, side, side);
@@ -174,34 +188,55 @@ export async function runLumaWB(model, bitmap, onProgress) {
     [session.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, side, side]),
   });
   const o = res[session.outputNames[0]];
-  if (o.dims.length !== 4 || o.dims[1] !== 3)
+  // Two shapes are legitimate for this export family: an image [1,3,H,W] and the
+  // 42 Camera Raw settings [1,42]. Anything else is a different model file.
+  if (!(o.dims.length === 2 && o.dims[1] === 42) && (o.dims.length !== 4 || o.dims[1] !== 3))
     throw new Error(`unexpected LumaWB output shape ${o.dims.join('x')}`);
-  const oh = o.dims[2],
-    ow = o.dims[3];
-  const ch = ow * oh;
-  let gr = 0,
-    gg = 0,
-    gb = 0,
-    ir = 0,
-    ig = 0,
-    ib = 0;
-  for (let i = 0; i < ch; i++) {
-    gr += o.data[i];
-    gg += o.data[ch + i];
-    gb += o.data[2 * ch + i];
-    ir += t[i];
-    ig += t[n + i];
-    ib += t[2 * n + i];
+  return { o, t, n, side };
+}
+
+export async function runLumaWB(model, bitmap, onProgress) {
+  const { session, ort } = await getSession(model, onProgress);
+  const sides = sideCandidates(session);
+  try {
+    const md = session.inputMetadata && session.inputMetadata[0];
+    log('info', `lumawb: declared input dims ${JSON.stringify(md && md.dimensions)} type ${md && md.type}; trying ${sides.join(', ')}`);
+  } catch { /* metadata is optional */ }
+  let res = null;
+  let lastErr = null;
+  for (const s of sides) {
+    try {
+      res = await runLumaWBAt(session, ort, bitmap, s);
+      break;
+    } catch (e) {
+      lastErr = e;
+      if (!/dimension|shape|expected/i.test(String(e && e.message))) throw e;
+      log('warn', `lumawb: ${s} px refused — ${String(e && e.message).replace(/\s+/g, ' ').slice(0, 160)}`);
+      console.log(`lumawb: ${s} px refused: ${String(e && e.message).slice(0, 200)}`);
+    }
   }
-  const gains = [gr / (ir || 1), gg / (ig || 1), gb / (ib || 1)];
-  const { c, ctx, img } = getData(bitmap);
-  applyGains(
-    img,
-    gains.map((g) => Math.max(0.5, Math.min(2, g))),
+  if (!res) throw lastErr || new Error('LumaWB could not run at any size');
+  const o = res.o;
+  const side = res.side;
+  log('info', `lumawb ran at ${side}x${side}`);
+  // The model card is explicit: input image [1,3,448,448] RGB in [0,1], output "acr" [1,42] —
+  // 42 normalised Adobe Camera Raw slider values, not an image. Turning them into pixels needs a
+  // Camera Raw renderer, which this lab does not have. So the result is the values themselves,
+  // reported as they are, instead of a correction invented from the numbers.
+  if (o.dims.length === 2 && o.dims[1] === 42) {
+    const vals = Array.from(o.data, (v) => Number(v.toFixed(4)));
+    const rows = [];
+    for (let i = 0; i < vals.length; i += 6) rows.push(vals.slice(i, i + 6).join(', '));
+    const text =
+      '42 Camera Raw settings (normalised, in the order the model card lists them):\n' +
+      rows.join('\n') +
+      '\n\nApplying these needs a Camera Raw renderer. This lab does not render them, so there is no corrected image from this model.';
+    log('info', `lumawb predicted ${vals.length} Camera Raw settings (no image output)`);
+    return { text, meta: { acr: vals, out: '1x42' } };
+  }
+  throw new Error(
+    `KSL-COLOUR-853 unexpected LumaWB output shape ${o.dims.join('x')}: this export should return 1x42 Camera Raw settings`,
   );
-  ctx.putImageData(img, 0, 0);
-  log('info', `lumawb gains ${gains.map((g) => g.toFixed(2)).join(' / ')}`);
-  return { display: c, meta: { gains: gains.map((g) => +g.toFixed(3)), out: `${ow}x${oh}` } };
 }
 
 export async function runColour(model, bitmap, onProgress) {

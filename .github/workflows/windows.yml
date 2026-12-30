@@ -1,6 +1,7 @@
 name: windows-build
 
-# The single deliverable: one Inno Setup installer. No portable exe is built, staged or attached.
+# The single deliverable: one NSIS installer, signed for the updater. No portable exe is built,
+# staged or attached. Inno was retired at V1.0 because Tauri's updater installs the NSIS bundle.
 on:
   push:
     branches: ["main", "v*", "labs/**"]
@@ -20,6 +21,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Run the tests
+        run: |
+          node tests/version.test.mjs
+          node tests/manifest.test.mjs
+
       - name: Lint and licence gate
         working-directory: labs
         run: |
@@ -29,9 +35,10 @@ jobs:
       - name: Make the packaged app self-test on launch
         shell: pwsh
         run: |
-          $p = 'labs/index.html'
+          $p = 'labs/desktop.html'
           $html = Get-Content $p -Raw
-          $inject = '<script>if(!location.search){location.replace("index.html?selftest=1&model=mediapipe-selfie")}</script>'
+          $seed = '<script>try{var k="ksl-settings-v1";var s=JSON.parse(localStorage.getItem(k)||"{}");s.preflightOnStart=false;localStorage.setItem(k,JSON.stringify(s));}catch(e){}</script>'
+          $inject = $seed + '<script>if(!location.search){location.replace("desktop.html?selftest=1&model=mediapipe-selfie")}</script>'
           if ($html -notmatch 'selftest=1') { $html = $html -replace '</head>', "$inject</head>" }
           Set-Content $p $html -NoNewline
 
@@ -64,12 +71,22 @@ jobs:
           cargo run --release --bin kslab-bench -- --models ..\models --out ..\out --photo ..\labs\assets\selftest-photo.jpg --diag-model isnet --threads $threads 2>&1 | Tee-Object -FilePath ..\out\native-diag.log
           Get-Content ..\out\native-diag.log
 
-      - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
-
-      - name: Build the installer
-        working-directory: desktop
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ..\installer\kstudio-labs.iss'
+      - name: Build the NSIS installer (the single deliverable)
+        working-directory: desktop/src-tauri
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          npx --yes "@tauri-apps/cli@2" build --bundles nsis 2>&1 | Tee-Object -FilePath ..\..\nsis-build.log
+          $setup = Get-ChildItem target\release\bundle\nsis -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw "no NSIS setup produced" }
+          if (-not (Test-Path "$($setup.FullName).sig")) { throw "no .sig next to the setup: signing did not run" }
+          New-Item -ItemType Directory -Force -Path ..\dist | Out-Null
+          $ver = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          $named = "..\dist\KStudio-Labs-$ver-setup.exe"
+          Copy-Item $setup.FullName $named -Force
+          Copy-Item "$($setup.FullName).sig" "$named.sig" -Force
+          Get-ChildItem ..\dist | Select-Object Name, Length
 
       - name: Install it silently, launch it, capture the window
         shell: pwsh
@@ -77,10 +94,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path out | Out-Null
           $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
           if (-not $setup) { throw "no installer produced" }
-          Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
-          $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe'
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'KStudio Labs\kstudio-labs.exe'
+          if (-not (Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\KStudio Labs\kstudio-labs.exe' }
           if (-not (Test-Path $exe)) { $exe = Join-Path ${env:ProgramFiles} 'KStudio Labs\kstudio-labs.exe' }
-          if (-not (Test-Path $exe)) { throw "installer did not put kstudio-labs.exe on disk" }
+          if (-not (Test-Path $exe)) {
+            Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'kstudio-labs.exe' -ErrorAction SilentlyContinue | Select-Object FullName
+            throw "installer did not put kstudio-labs.exe on disk"
+          }
           "installed exe: $exe" | Tee-Object -FilePath out\install-log.txt
           $proc = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 50
@@ -92,6 +113,86 @@ jobs:
           $bmp.Save("$PWD\out\window-selftest.png")
           "window title: " + $proc.MainWindowTitle | Out-File out\window-title.txt
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+
+      - name: Write the update manifest for this build
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop\dist\KStudio-Labs-*-setup.exe | Select-Object -First 1
+          $sig = (Get-Content "$($setup.FullName).sig" -Raw).Trim()
+          $sha = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
+          $ver = (Get-Content desktop\src-tauri\tauri.conf.json -Raw | ConvertFrom-Json).version
+          node scripts/update-manifest.mjs --installer "$($setup.FullName)" --version $ver --url "https://kstudiolabs-updates.pages.dev/$($setup.Name)" --signature $sig --notes "KStudio Labs $ver" --out desktop\dist\update.json
+          Get-Content desktop\dist\update.json
+
+      - name: Publish the release to the updates-only Pages project
+        shell: pwsh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Releases only. This project carries the installer, its .sig and update.json, never the
+          # app itself; kstudiolabs.pages.dev stays untouched and deploys only on his word.
+          New-Item -ItemType Directory -Force -Path stage | Out-Null
+          Copy-Item desktop\dist\*.exe stage\ -Force
+          Copy-Item desktop\dist\*.sig stage\ -Force -ErrorAction SilentlyContinue
+          Copy-Item desktop\dist\update.json stage\ -Force
+          # The manifest must never be served from an edge cache: a stale manifest is how an app
+          # ends up downloading the previous build or a url that has moved.
+          @(
+            '/update.json',
+            '  Cache-Control: no-store, no-cache, must-revalidate, max-age=0',
+            '',
+            '/*.exe',
+            '  Cache-Control: public, max-age=31536000, immutable',
+            ''
+          ) | Set-Content -Path stage\_headers -Encoding ascii
+          npx --yes wrangler@3 pages deploy stage --project-name=kstudiolabs-updates --branch=main --commit-dirty=true 2>&1 | Tee-Object -FilePath publish.log
+          $u = 'https://kstudiolabs-updates.pages.dev/update.json'
+          Start-Sleep -Seconds 20
+          $u = $u + '?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+          $r = Invoke-WebRequest $u -UseBasicParsing
+          if ($r.StatusCode -ne 200) { throw "update.json is not served at $u" }
+          $j = $r.Content | ConvertFrom-Json
+          $plate = $j.platforms.'windows-x86_64'
+          if (-not $plate.sha256) { throw 'published manifest has no sha256' }
+          # Do what an installed app does: read the manifest, then fetch the url it names and check
+          # the bytes. A manifest that points somewhere else is worse than no manifest.
+          $dl = $plate.url
+          if ($dl -notlike 'https://kstudiolabs-updates.pages.dev/*') { throw "manifest url is not on the release host: $dl" }
+          $f = Join-Path $env:TEMP 'downloaded-update.exe'
+          Invoke-WebRequest $dl -OutFile $f -UseBasicParsing
+          $got = Get-Item $f
+          $gotSha = (Get-FileHash $f -Algorithm SHA256).Hash
+          $lines = @(
+            "manifest: $u",
+            "manifest version: $($j.version)",
+            "manifest url: $dl",
+            "download status: 200",
+            "download size: $($got.Length) bytes (manifest says $($plate.size))",
+            "download sha256: $gotSha",
+            "manifest sha256: $($plate.sha256)"
+          )
+          $lines | Tee-Object -FilePath publish.log -Append
+          if ($got.Length -ne $plate.size) { throw "downloaded size does not match the manifest" }
+          if ($gotSha -ne $plate.sha256) { throw "downloaded sha256 does not match the manifest" }
+
+      - name: Deploy the site to a test URL (never production)
+        shell: pwsh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # dev-3: the live site only changes on his word, so CI deploys to a preview branch alias
+          # instead. Cloudflare gives a branch deploy its own hostname: test.kstudiolabs.pages.dev.
+          npx --yes wrangler@3 pages deploy labs --project-name=kstudiolabs --branch=test --commit-dirty=true 2>&1 | Tee-Object -FilePath site-test.log
+          $u = 'https://test.kstudiolabs.pages.dev/'
+          Start-Sleep -Seconds 25
+          $r = Invoke-WebRequest $u -UseBasicParsing
+          if ($r.StatusCode -ne 200) { throw "test deploy is not served at $u" }
+          $live = 'https://kstudiolabs.pages.dev/'
+          $l = Invoke-WebRequest $live -UseBasicParsing
+          "test deploy: $u $($r.StatusCode) $($r.Content.Length) bytes" | Tee-Object -FilePath site-test.log -Append
+          "live site untouched: $live $($l.StatusCode)" | Tee-Object -FilePath site-test.log -Append
 
       - name: Collect the installer, its size and hash
         shell: pwsh

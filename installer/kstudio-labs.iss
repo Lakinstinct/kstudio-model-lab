@@ -1,7 +1,9 @@
+; RETIRED at V1.0: NSIS is the single deliverable because Tauri's updater installs the NSIS
+; bundle. This file is kept for history and is no longer built by CI.
 ; KStudio Labs: the single deliverable. Native Windows app, installed by Inno Setup.
 ; Reproducible: iscc installer\kstudio-labs.iss  (expects a built src-tauri\target\release\kstudio-labs.exe)
 #define AppName "KStudio Labs"
-#define AppVersion "1.01"
+#define AppVersion "1.0"
 #define AppExe "kstudio-labs.exe"
 #define AppPublisher "KStudio"
 
